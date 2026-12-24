@@ -27,6 +27,7 @@ Enter both the title and author to search Open Library.|Escribe el título y el 
 Match the ISBN on your copy.|Comprueba el ISBN de tu ejemplar.
 Online lookup is unavailable. These counts come from the publisher.|No hay conexión. Estas cifras proceden de la editorial.
 Page lookup is unavailable. Try again later.|No se pueden consultar las páginas. Inténtalo más tarde.
+Your library is empty.|Tu biblioteca está vacía.
 Home|Inicio
 Library|Biblioteca
 Reader|Lector

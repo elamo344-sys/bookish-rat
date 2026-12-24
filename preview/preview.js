@@ -8,16 +8,15 @@ const catalogue=[
 ['Persuasion','Jane Austen',272,'Classics','Read',272,'You pierce my soul. I am half agony, half hope.'],
 ['The Waves','Virginia Woolf',324,'Modernism','Read',324]
 ].map(([title,author,pages,genre,status='Want to read',progress=0,quotes=''],i)=>({id:crypto.randomUUID(),title,author,pages,genre,shelf:'',status,progress,quotes,rating:i===4?5:i===5?4.5:0,series:i===2?'Dune':'',number:i===2?1:''}));
-let data=loadLibrary()||{books:catalogue.map(b=>({...b})),tone:'Forest',name:'Nora',bio:'Usually somewhere on the Yorkshire moors.',goal:12,faves:[],friends:['Ada'],requests:['Leo']},books=data.books;
-if(!data.separateDemoGenres){
- for(const book of books){
-  const sample=catalogue.find(candidate=>sameBook(candidate,book))
-  if(sample&&book.shelf===sample.genre&&!book.genre){
-   book.genre=book.shelf
-   book.shelf=''
-  }
+let data=loadLibrary()||{books:[],tone:'Forest',goal:12,faves:[],separateDemoGenres:true},books=data.books;
+// Only migrate the original guest seed. The editor adds extra fields to manually created copies.
+if(!user && data.separateDemoGenres && !data.retiredSamples){
+ const unchanged=books.filter(book=>!data.faves?.some(k=>k.startsWith(book.id+':')) &&
+  catalogue.some(sample=>JSON.stringify({...book,id:''})===JSON.stringify({...sample,id:''})))
+ if(unchanged.length){
+  data.retiredSamples=unchanged
+  books=data.books=books.filter(book=>!unchanged.includes(book))
  }
- data.separateDemoGenres=true
 }
 persist();
 let tab='Home',statusFilter='',sort='Recent',list=false,query='',onlyStars=false,timer;
@@ -60,7 +59,12 @@ function quick(id){let b=lookup(id);
 modal(b.title,`<form><label>Current page${+b.pages?' of '+Number(b.pages):''}<input name="page" type="number" min="0" required ${+b.pages?'max="'+Number(b.pages)+'"':''} value="${+b.progress||0}"></label><button class="action">Save progress</button></form>`);
 d.querySelector('input').select();d.querySelector('form').onsubmit=async e=>{e.preventDefault();const progress=+e.target.page.value;if(!await save({...b,progress,status:progress>0&&progress===+b.pages?'Read':'Reading'}))return;d.close();render()}
 }
+function emptyLibrary(){
+ const label='Your library is empty.'
+ return '<section class="section"><h2>'+label+'</h2>'+row(10,'Add book','addBook()')+(!user?row(8,'Sign in to sync your library',"go('Profile')"):'')+'</section>'
+}
 function home(){
+ if(!books.length)return '<h1>Reading <i>room</i></h1>'+emptyLibrary()
  let reading=books.filter(b=>b.status==='Reading'),next=books.filter(b=>b.status==='Want to read'),q=books.find(b=>b.quotes);
  return `<div class="mast"><div><small>${new Date().toLocaleDateString(language==='es'?'es-ES':'en-GB',{weekday:'long',day:'numeric',month:'short'})}</small><h1>Reading <i>room</i></h1></div><img class="etch" src="assets/etching.png" alt=""></div><div class="home"><div>${reading.map(b=>`<div class="reading"><button aria-label="Open ${esc(b.title)}" onclick="details('${b.id}')">${cover(b)}</button><div><small>Now reading</small><button class="display" onclick="details('${b.id}')">${esc(b.title)}</button><div class="by">${esc(b.author)}</div><div class="line nums">Page ${+b.progress||0} ${+b.pages?'of '+Number(b.pages):''}<span>${+b.pages?Math.round(100*b.progress/b.pages)+'%':''}</span></div>${meter(b.progress,b.pages)}<button class="action" onclick="quick('${b.id}')">Update progress</button></div></div>`).join('')||row(1,'Choose your next read',"go('Library')")}</div>
  <section class="section"><div class="line"><h2>Up next</h2><button class="link" onclick="go('Library')">View library</button></div>${next.length?grid(next.slice(0,3)):row(2,'Find a book',"addBook()")}</section>
@@ -72,6 +76,7 @@ const statuses=['Want to read','Reading','Read','Abandoned'];
 function choices(arr,v){return arr.map(t=>`<option value="${esc(t)}" ${t===v?'selected':''}>${esc(t)}</option>`).join('')}
 function library(){return `<div class="line"><h1>My <i>library</i></h1><span class="fine">${books.length} books</span></div><button class="menu readerLink" onclick="go('Reader')">${ico(1)}<span>Reader &amp; downloads</span>${ico(13)}</button><div class="libraryTools"><input type="search" aria-label="Search library" placeholder="Search title, author or genre" value="${esc(query)}" oninput="query=this.value;results()"><div class="bar"><select aria-label="Reading status" onchange="statusFilter=this.selectedIndex?this.value:'';results()">${choices(['All books',...statuses],statusFilter)}</select><select aria-label="Sort library" onchange="sort=this.value;results()">${choices(['Recent','Title','Author','Rating'],sort)}</select><button class="icon" aria-label="${list?'Grid':'List'} view" onclick="list=!list;render()">${ico(list?15:5)}</button></div></div><div id="results"></div>`}
 function results(){
+ if(!books.length){$('#results').innerHTML=emptyLibrary();return}
  const arr=books.filter(b=>(!statusFilter||b.status===statusFilter)&&fold([b.title,b.author,b.genre].join(' ')).includes(fold(query)));
  if(sort!=='Recent')arr.sort((a,b)=>sort==='Rating'?(+b.rating||0)-(+a.rating||0):String(a[sort.toLowerCase()]||'').localeCompare(String(b[sort.toLowerCase()]||'')));
  $('#results').innerHTML=arr.length?(list?arr.map(entry).join(''):grid(arr)):`<p>No matching books.</p><button class="link" onclick="go('Library')">Clear filters</button>`
@@ -79,7 +84,7 @@ function results(){
 function centralNav(){return `<button class="${tab==='Reader'?'active':''}" onclick="go('Reader')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 11h8M10 18h4"/></svg>Reader</button>`}
 function addBook(back=false){
  const previous=back?addBook.state:null
- modal('Add book',`<form class="findBook" onsubmit="search(event)"><input id="query" type="search" required aria-label="Search Open Library" placeholder="Title, author or ISBN" enterkeyhint="search"><button class="action" aria-label="Search Open Library">${ico(2)}</button></form><button class="link manual" onclick="edit()">Add manually</button><div id="found">${suggested()}</div>`)
+ modal('Add book',`<form class="findBook" onsubmit="search(event)"><input id="query" type="search" required aria-label="Search Open Library" placeholder="Title, author or ISBN" enterkeyhint="search"><button class="action" aria-label="Search Open Library">${ico(2)}</button></form><button class="link manual" onclick="edit()">Add manually</button><div id="found"></div>`)
  if(previous){
   $('#query').value=previous.query
   $('#found').replaceWith(previous.results)
@@ -214,13 +219,6 @@ function shelfEditor(){
  modal('Plan a shelf',`<p class="fine">Selected books will move to this shelf.</p><form><label>Shelf name<input name="shelf" required maxlength="70"></label>${books.map(b=>`<label class="check"><input type="checkbox" name="picks" value="${b.id}">${esc(b.title)} <span class="fine">${esc(b.shelf)}</span></label>`).join('')}<div class="sticky"><p class="danger" role="alert"></p><button class="action" style="width:100%">Save shelf</button></div></form>`);
  d.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),picks=f.getAll('picks'),s=f.get('shelf').trim();if(!picks.length||!s){d.querySelector('[role=alert]').textContent='Name your shelf and choose a book.';return}if(!await writeCloud(picks.map(id=>({...lookup(id),shelf:s}))))return;picks.forEach(id=>lookup(id).shelf=s);persist();d.close();render();notice('Shelf saved')}
 }
-function suggested(){
- const picks=[['The Tenant of Wildfell Hall','Anne Brontë','A stranger takes up residence in a crumbling manor.','Gothic','#423139'],['A Room with a View','E. M. Forster','An unexpected introduction in Florence.','Classics','#33534f'],['The Time Machine','H. G. Wells','A dinner guest returns from the distant future.','Science fiction','#343852']];
- return `<section class="section"><small>From the editors</small><h2 style="margin:9px 0 16px">Three for the weekend</h2>${picks.map(([title,author,desc,genre,c],i)=>`<article class="suggestion"><div class="letter" style="background:${c}">${['W','R','T'][i]}</div><div><h3>${esc(title)}</h3><div class="by">${esc(author)}</div><p class="fine">${esc(desc)}</p>${books.some(b=>sameBook(b,{title,author}))?'<small>In library</small>':`<button class="link" onclick="edit(null,{title:'${title}',author:'${author}',genre:'${genre}'})">Add to library</button>`}</div></article>`).join('')}</section>`
-}
-
-
-
 window.addEventListener('popstate',()=>go(location.hash.slice(1),false))
 if(location.hash)go(location.hash.slice(1),false)
 window.addEventListener('storage',e=>{

@@ -40,19 +40,14 @@ async function renderDesk(){
  <p class="fine">EPUB, PDF, TXT, MP3, M4B, M4A, OGG or WAV · DRM-free</p><p id="fileStatus" role="status"></p><div id="deviceList"></div>`
  try{
  let items=await disk('getAll');items.sort((a,b)=>(loc(b.id).time||b.added)-(loc(a.id).time||a.added))
- const sample=items.some(b=>b.id==='sample')
+
  el.querySelector('#deviceList').innerHTML=`${items.length?`<section class="section"><h2>On my shelf</h2>${items.map(deskRow).join('')}</section>`:''}
- ${sample?'':`<section class="section"><small>Free short story · 3 chapters</small><div class="localBook">${bookplate({id:'sample',kind:'epub'})}<div><h2>Thursday, If Fine</h2><p class="by">Ink &amp; Whiskers</p><button class="link" id="sampleButton" onclick="downloadSample()">Download &amp; review</button></div></div><p>A book arrives at a button shop, sixty years after the library closed. The borrower is waiting under the floorboards.</p></section>`}
+
  <section class="section sources"><h2>Find more to read</h2><p class="fine">Download a permitted edition from a catalogue, then import it above.</p><a href="https://en.wikisource.org/wiki/Category:Ready_for_export" target="_blank" rel="noopener noreferrer">Wikisource ↗</a> · <a href="https://standardebooks.org/ebooks" target="_blank" rel="noopener noreferrer">Standard Ebooks ↗</a></section>
  <p class="fine">Files and reading positions stay in this browser on this device. Clearing site data removes them. Keep a separate copy of your originals.</p>`
  }catch{el.querySelector('#fileStatus').textContent='Local storage is unavailable. Try a regular browser window.'}
 }
 function reportIssue(e){const t=e.name==='QuotaExceededError'?'Storage is full. Free up some space first.':e.message||'Unable to open this file.';if($('#fileStatus'))$('#fileStatus').textContent=t;else notice(t)}
-async function downloadSample(){
- const btn=$('#sampleButton');btn.disabled=true;btn.textContent='Saving…'
- try{const r=await fetch('./sample.epub');if(!r.ok)throw Error('Book unavailable. Please reconnect.');await importLocal(new File([await r.blob()],'Thursday.epub'),'sample')}
- catch(e){reportIssue(e)}finally{btn.disabled=false;btn.textContent='Download & review'}
-}
 async function importLocal(file,id=crypto.randomUUID()){
  const status=$('#fileStatus');status.textContent='Opening file…'
  try{
