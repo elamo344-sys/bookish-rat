@@ -1,7 +1,6 @@
 [build]
-  command = "mkdir -p dist && cp index.html config.js dist/"
+  command = "mkdir -p dist/classic && cp -R preview/. dist/ && cp index.html config.js dist/classic/"
   publish = "dist"
-
 
 [context.deploy-preview]
   command = "mkdir -p dist && cp -R preview/. dist/"
