@@ -1,0 +1,271 @@
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key='iw-edition-2',d=$('dialog'),m=$('main'),nav=$('nav');
+const catalogue=[
+['Jane Eyre','Charlotte Brontë',320,'Gothic','Reading',128,'I am no bird; and no net ensnares me.'],
+['Emma','Jane Austen',470,'Classics'],
+['Dune','Frank Herbert',688,'Science fiction'],
+['Dracula','Bram Stoker',418,'Gothic'],
+['Persuasion','Jane Austen',272,'Classics','Read',272,'You pierce my soul. I am half agony, half hope.'],
+['The Waves','Virginia Woolf',324,'Modernism','Read',324]
+].map(([title,author,pages,genre,status='Want to read',progress=0,quotes=''],i)=>({id:crypto.randomUUID(),title,author,pages,genre,shelf:'',status,progress,quotes,rating:i===4?5:i===5?4.5:0,series:i===2?'Dune':'',number:i===2?1:''}));
+let data=JSON.parse(localStorage.getItem(key)||'null')||{books:catalogue.map(b=>({...b})),tone:'Forest',name:'Nora',bio:'Usually somewhere on the Yorkshire moors.',goal:12,faves:[],friends:['Ada'],requests:['Leo']},books=data.books;
+if(!data.separateDemoGenres){
+ for(const book of books){
+  const sample=catalogue.find(candidate=>sameBook(candidate,book))
+  if(sample&&book.shelf===sample.genre&&!book.genre){
+   book.genre=book.shelf
+   book.shelf=''
+  }
+ }
+ data.separateDemoGenres=true
+}
+persist();
+let tab='Home',statusFilter='',sort='Recent',list=false,query='',onlyStars=false,timer;
+const buttons=['Home','Library','Discover','Friends','Bookshelves','Series','Quotes','Statistics','Profile','More'];
+const symbols=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21','M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L22 22','M2 21Q2 14 9 14Q16 14 16 21M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M16 4Q22 8 16 11M17 14Q22 15 22 21','M4 3V21M9 3V21M14 4L20 20M2 21H22','M4 6H21M4 12H17M4 18H14','M3 6H10V13L5 19M14 6H21V13L16 19','M4 20V12M12 20V3M20 20V8','M4 21Q4 13 12 13Q20 13 20 21M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0','M4 12h1M12 12h1M20 12h1','M12 3V21M3 12H21','M21 13A9 9 0 1 1 11 3A7 7 0 0 0 21 13Z','M6 6L18 18M6 18L18 6','M9 5L16 12L9 19','M4 12L10 18L21 6','M3 4H21V20H3ZM3 12H21M12 4V20','M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z'];
+const ico=i=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>`;
+$('#theme').innerHTML=ico(11)+'<span class="wide">Appearance</span>';$('#add').innerHTML=ico(10)+'<span class="wide">Add book</span>';
+function notice(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',1900)}
+function persist(){localStorage.setItem(key,JSON.stringify(data))}
+function save(obj,deleted){
+ if(deleted){const i=books.findIndex(x=>x.id===deleted);if(i<0)return false;books.splice(i,1)}
+ else{let b=books.find(x=>x.id===obj.id);if(b)Object.assign(b,obj);else books.unshift(obj)}
+ persist();notice(deleted?'Removed from preview':'Saved on this device');return true
+}
+function go(name,push=true){if(name==='Discover'){addBook();return}if(name!=='Reader'&&!buttons.slice(0,9).includes(name))name='Home';if(push&&name!==tab)history.pushState(null,'','#'+name);d.close();tab=name;query='';statusFilter='';onlyStars=false;render();window.scrollTo(0,0)}
+function modal(title,body){d.innerHTML=`<div class="line modalHead"><h2>${esc(title)}</h2><button class="icon" aria-label="Close" onclick="editor.close()">${ico(12)}</button></div>`+body;d.showModal();d.scrollTop=0;d.setAttribute('aria-label',title);d.dataset.mode=d.querySelector('#bookform')?'edit':d.querySelector('.findBook')?'search':'other'}
+const row=(i,label,fn)=>`<button class="menu" onclick="${fn}">${ico(i)}<span>${esc(label)}</span>${ico(13)}</button>`;
+function more(){modal('More',buttons.slice(4,9).map((b,j)=>row(j+4,b,`go('${b}')`)).join(''))}
+function appearance(){
+ const tones={Forest:'#102a24',Parchment:'#f5efdf',Walnut:'#30201a',Midnight:'#121f34',Burgundy:'#571c2a',Lavender:'#473659',Black:'#000'};
+ modal('Reading room colours',Object.entries(tones).map(([v,c])=>`<button class="menu" onclick="setTone('${v}')"><span class="swatch" style="background:${c}"></span><span>${v}</span>${data.tone===v?ico(14):''}</button>`).join('')+'<p class="fine">Saved in this browser.</p>')
+}
+function setTone(v){data.tone=v;persist();document.documentElement.dataset.tone=v;d.close()}
+function cover(b){
+ const i=catalogue.findIndex(x=>sameBook(x,b));
+ if(!b.cover&&b.files?.some(f=>f.id==="sample"))return '<span class="cover localStory" aria-hidden="true"><img alt="" src="assets/etching.png"><span>Thursday,<br>If Fine</span></span>';if(b.cover)return `<img class="cover" alt="" src="${esc(b.cover)}">`;
+ return i<0?`<span class="cover plain">${esc(b.title)}</span>`:`<span class="cover print" style="background-position:${[.5,50,99.5][i%3]}% ${i<3?1:99}%"></span>`
+}
+const entry=b=>`<button class="entry" onclick="details('${b.id}')">${cover(b)}<span><span class="display" style="font-size:20px">${esc(b.title)}</span><br><span class="fine">${esc(b.author)} · ${esc(b.status)}</span>${fileBadge(b)}</span>${ico(13)}</button>`;
+const tile=b=>`<button class="tile" onclick="details('${b.id}')">${cover(b)}<strong>${esc(b.title)}</strong><em>${esc(b.author)}</em>${fileBadge(b)}</button>`;
+const grid=arr=>`<div class="grid">${arr.map(tile).join('')}</div>`;
+const meter=(v,max)=>`<div class="meter"><b style="width:${Math.min(100,max?100*v/max:0)}%"></b></div>`;
+const lookup=id=>books.find(b=>b.id===id);
+function fileBadge(b){return b.files?.length?'<small class="deviceLabel">'+b.files.map(f=>esc(f.kind)).join(' · ')+' · On device</small>':''}
+function details(id){
+ let b=lookup(id);modal(b.title,`<div class="reading">${cover(b)}<div><small>${esc(b.status)}</small><p class="by">${esc(b.author)}</p><p>${[b.genre,b.shelf?'Shelf: '+b.shelf:''].filter(Boolean).map(esc).join(' · ')} ${b.rating>0?' · ★ '+Number(b.rating):''}</p>${b.files?.length&&!+b.pages?'':`<p>Page ${+b.progress||0}${+b.pages?' of '+Number(b.pages):''}</p><button class="action" onclick="quick('${id}')">Log a page</button>`}</div></div>${fileButtons(b)}<div class="bookActions"><button onclick="edit('${id}')">Edit book</button><button class="danger" onclick="confirmDelete('${id}')">Delete book</button></div>${b.review?`<h3>Review</h3><p>${esc(b.review)}</p>`:''}${b.quotes?`<small>Private notes</small><blockquote>${esc(b.quotes)}</blockquote>`:''}`+row(6,'Add a quote',`note('${id}')`))
+}
+function quick(id){let b=lookup(id);
+modal(b.title,`<form><label>Current page${+b.pages?' of '+Number(b.pages):''}<input name="page" type="number" min="0" required ${+b.pages?'max="'+Number(b.pages)+'"':''} value="${+b.progress||0}"></label><button class="action">Save progress</button></form>`);
+d.querySelector('input').select();d.querySelector('form').onsubmit=e=>{e.preventDefault();const progress=+e.target.page.value;save({...b,progress,status:progress>0&&progress===+b.pages?'Read':'Reading'});d.close();render()}
+}
+function home(){
+ let reading=books.filter(b=>b.status==='Reading'),next=books.filter(b=>b.status==='Want to read'),q=books.find(b=>b.quotes);
+ return `<div class="mast"><div><small>${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})}</small><h1>Reading <i>room</i></h1></div><img class="etch" src="assets/etching.png" alt=""></div><div class="home"><div>${reading.map(b=>`<div class="reading"><button aria-label="Open ${esc(b.title)}" onclick="details('${b.id}')">${cover(b)}</button><div><small>Now reading</small><button class="display" onclick="details('${b.id}')">${esc(b.title)}</button><div class="by">${esc(b.author)}</div><div class="line nums">Page ${+b.progress||0} ${+b.pages?'of '+Number(b.pages):''}<span>${+b.pages?Math.round(100*b.progress/b.pages)+'%':''}</span></div>${meter(b.progress,b.pages)}<button class="action" onclick="quick('${b.id}')">Update progress</button></div></div>`).join('')||row(1,'Choose your next read',"go('Library')")}</div>
+ <section class="section"><div class="line"><h2>Up next</h2><button class="link" onclick="go('Library')">View library</button></div>${next.length?grid(next.slice(0,3)):row(2,'Find a book',"addBook()")}</section>
+ ${q?`<section class="quote"><small>From your margins</small><blockquote>“${esc(q.quotes.split('\\n')[0])}”</blockquote><button class="link" onclick="go('Quotes')">${esc(q.title)} · ${esc(q.author)}</button></section>`:''}</div>`
+}
+
+
+const statuses=['Want to read','Reading','Read','Abandoned'];
+function choices(arr,v){return arr.map(t=>`<option ${t===v?'selected':''}>${esc(t)}</option>`).join('')}
+function library(){return `<div class="line"><h1>My <i>library</i></h1><span class="fine">${books.length} books</span></div><button class="menu readerLink" onclick="go('Reader')">${ico(1)}<span>Reader &amp; downloads</span>${ico(13)}</button><div class="libraryTools"><input type="search" aria-label="Search library" placeholder="Search title, author or genre" value="${esc(query)}" oninput="query=this.value;results()"><div class="bar"><select aria-label="Reading status" onchange="statusFilter=this.selectedIndex?this.value:'';results()">${choices(['All books',...statuses],statusFilter)}</select><select aria-label="Sort library" onchange="sort=this.value;results()">${choices(['Recent','Title','Author','Rating'],sort)}</select><button class="icon" aria-label="${list?'Grid':'List'} view" onclick="list=!list;render()">${ico(list?15:5)}</button></div></div><div id="results"></div>`}
+function results(){
+ const arr=books.filter(b=>(!statusFilter||b.status===statusFilter)&&fold([b.title,b.author,b.genre].join(' ')).includes(fold(query)));
+ if(sort!=='Recent')arr.sort((a,b)=>sort==='Rating'?(+b.rating||0)-(+a.rating||0):String(a[sort.toLowerCase()]||'').localeCompare(String(b[sort.toLowerCase()]||'')));
+ $('#results').innerHTML=arr.length?(list?arr.map(entry).join(''):grid(arr)):`<p>No matching books.</p><button class="link" onclick="go('Library')">Clear filters</button>`
+}
+function centralNav(){return `<button class="${tab==='Reader'?'active':''}" onclick="go('Reader')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 11h8M10 18h4"/></svg>Reader</button>`}
+function addBook(back=false){
+ const previous=back?addBook.state:null
+ modal('Add book',`<form class="findBook" onsubmit="search(event)"><input id="query" type="search" required aria-label="Search Open Library" placeholder="Title, author or ISBN" enterkeyhint="search"><button class="action" aria-label="Search Open Library">${ico(2)}</button></form><button class="link manual" onclick="edit()">Add manually</button><div id="found">${suggested()}</div>`)
+ if(previous){
+  $('#query').value=previous.query
+  $('#found').replaceWith(previous.results)
+  d.scrollTop=previous.top
+ }else $('#query').focus({preventScroll:true})
+}
+function collections(series){
+ if(!series)return browseShelves()
+
+ let k=series?'series':'shelf',names=[...new Set(books.map(b=>b[k]).filter(Boolean))];
+ return `<h1>${series?'Series':'Bookshelves'}</h1>${series?"":row(10,"Create or update a shelf","shelfEditor()")}${names.map(n=>{
+ const arr=books.filter(b=>b[k]===n),read=arr.filter(b=>b.status==='Read').length;
+ if(series)arr.sort((a,b)=>+a.number- +b.number);
+ return `<section class="section"><div class="line"><h2>${esc(n)}</h2><span class="fine">${series?read+' of '+arr.length+' read':arr.length+' on shelf'}</span></div>${series?meter(read,arr.length)+arr.map(b=>`<div class="line"><small style="margin-right:16px">${esc(b.number)||'—'}</small>${entry(b)}</div>`).join(''):grid(arr)}</section>`}).join('')}<p>Set the ${series?'series and reading order':'bookshelf'} when editing a book.</p><button class="link" onclick="go('Library')">Browse library</button>`
+}
+function note(id){
+ if(!books.length){addBook();return}
+ modal('Save a passage',`<form><label>Book<select name="book">${books.map(b=>`<option value="${b.id}" ${id===b.id?'selected':''}>${esc(b.title)}</option>`).join('')}</select></label><label>Quotation<textarea name="passage" required></textarea></label><label>Page (optional)<input name="page" type="number" min="1"></label><button class="action">Save privately</button></form>`);
+ d.querySelector('form').onsubmit=e=>{e.preventDefault();const {book,passage,page}=Object.fromEntries(new FormData(e.target));if(!passage.trim())return;const b=lookup(book);b.quotes=[b.quotes,passage.trim().replace(/\s+/g,' ')+(page?' — p. '+page:'')].filter(Boolean).join('\n');save(b);d.close();render()}
+}
+function quotes(){return `<h1>Favourite <i>quotes</i></h1><div class="row"><input type="search" placeholder="Find a passage" aria-label="Search quotes" value="${esc(query)}" oninput="query=this.value;quoteList()"><button class="icon" aria-label="Add quote" onclick="note()">${ico(10)}</button></div><div class="line"><small>Private · On this device</small><button class="link" onclick="onlyStars=!onlyStars;render()">${onlyStars?'Show all':'Starred only'}</button></div><div id="quotes"></div>`}
+function star(id,i){let k=id+':'+i;data.faves=data.faves.includes(k)?data.faves.filter(x=>x!==k):[...data.faves,k];persist();quoteList()}
+function quoteList(){window.syncLocalUI?.();
+ $('#quotes').innerHTML=books.map(b=>(b.quotes||'').split('\n').map((q,i)=>{
+ const marked=data.faves.includes(b.id+':'+i);
+ if(!q.trim()||onlyStars&&!marked||!fold([q,b.title,b.author].join(' ')).includes(fold(query)))return '';
+ return `<article class="quote"><blockquote>${esc(q)}</blockquote><div class="line"><button class="link" onclick="details('${b.id}')">${esc(b.title)}</button><button aria-pressed="${marked}" class="icon active" aria-label="Star passage" onclick="star('${b.id}',${i})">${marked?'★':ico(16)}</button></div></article>`}).join('')).join('')||'<p>No passages to show.</p>'
+}
+
+
+function stats(){
+ const read=books.filter(b=>b.status==='Read').length,rated=books.filter(b=>+b.rating>0);
+ return `<h1>Reading <i>statistics</i></h1><div class="line"><h2>Reading goal</h2><button class="link" onclick="goal()">Edit goal</button></div><p>${read} of ${data.goal} books finished</p>${meter(read,data.goal)}<div class="figures">${Object.entries({'Books owned':books.length,'Books finished':read,'Pages logged':books.reduce((a,b)=>a+(+b.progress||0),0).toLocaleString(),'Average rating':rated.length?(rated.reduce((a,b)=>a+ +b.rating,0)/rated.length).toFixed(1):'—'}).map(([k,v])=>`<div><b>${v}</b><span class="fine">${k}</span></div>`).join('')}</div><section class="section"><h2>By status</h2>${statuses.map(s=>{let n=books.filter(b=>b.status===s).length;return `<button class="line" style="width:100%" onclick="statusFilter='${s}';jumpToStatus(statusFilter)">${s}<span>${n} ${ico(13)}</span></button>${meter(n,books.length)}`}).join('')}</section>`
+}
+function goal(){modal('Reading goal',`<form><label>Books to finish<input name="goal" type="number" min="1" required value="${data.goal}"></label><button class="action">Set goal</button></form>`);d.querySelector('form').onsubmit=e=>{e.preventDefault();data.goal=+e.target.goal.value;persist();render();d.close()}}
+function society(){
+return `<h1>The <i>society</i></h1><p>Sample members · No requests or messages leave this preview.</p>${data.requests.length?`<section class="section"><h2>Requests</h2>${data.requests.map(n=>`<div class="entry"><div>${esc(n)}</div><button class="link" onclick="answer(true)">Accept</button><button class="link" onclick="answer(false)">Decline</button></div>`).join('')}</section>`:''}<section class="section"><h2>Friends</h2>${data.friends.map(n=>row(8,n,`friendView('${n}')`)).join('')}</section><section class="section"><small>Recommended by Ada</small><h2 style="margin:10px 0">The Time Machine</h2><p>H. G. Wells</p><blockquote>For the train ride home. You can finish it before your stop.</blockquote>${books.some(b=>b.title==='The Time Machine')?'In your library':`<button class="action" onclick="edit(null,{title:'The Time Machine',author:'H. G. Wells',genre:'Science fiction'})">Add to library</button>`}</section>`
+}
+function answer(yes){let n=data.requests.shift();if(yes)data.friends.push(n);persist();render();notice('Sample request updated')}
+function friendView(n){modal(n+'’s library',`<small>Sample review</small><div class="reading">${cover(catalogue[n==='Ada'?1:2])}<div><h3>${n==='Ada'?'Emma':'Dune'}</h3><p>${n==='Ada'?'Every reread makes me more fond of Miss Bates.':'I kept turning back to the map.'}</p>★★★★☆</div></div><button class="action" onclick="recommendation('${n}')">Recommend a book</button>`)}
+function profile(){return `<h1>${esc(data.name)}’s <i>profile</i></h1><small>Local preview</small><p>${esc(data.bio)}</p>${row(8,'Edit profile','editProfile()')}${row(7,'Reading statistics',"go('Statistics')")}<section style="margin:25px 0"><h2>Highest rated</h2>${grid(books.filter(b=>+b.rating>0).sort((a,b)=>b.rating-a.rating).slice(0,3))}</section><p class="fine">Preview changes stay in this browser. Sign-in and cloud sync are disabled here.</p>`}
+function editProfile(){modal('Edit profile',`<form><label>Display name<input name="display" maxlength="30" required value="${esc(data.name)}"></label><label>About me<textarea name="bio">${esc(data.bio)}</textarea></label><button class="action">Save in preview</button></form>`);d.querySelector('form').onsubmit=e=>{e.preventDefault();data.name=e.target.display.value;data.bio=e.target.bio.value;persist();d.close();render()}}
+function jumpToStatus(value){go('Library');statusFilter=value;render()}
+function render(){
+ m.dataset.view=tab;
+ document.title='Ink & Whiskers · '+(tab==='Home'?'Reading room':tab);
+ document.documentElement.dataset.tone=data.tone;
+ nav.innerHTML=buttons.map((n,i)=>i===2?centralNav():`<button class="${i===9?'more':i>3?'extra':''} ${tab===n||i===9&&(buttons.indexOf(tab)>3)?'active':''}" ${tab===n?'aria-current="page"':''} onclick="${i===9?'more()':`go('${n}')`}">${ico(i)}${n}</button>`).join('');
+ m.innerHTML=({Reader:()=>'<div id="readingDesk"></div>',Home:home,Library:library,Bookshelves:()=>collections(false),Series:()=>collections(true),Quotes:quotes,Statistics:stats,Friends:()=>society()+recList(),Profile:profile})[tab]()+`<footer><span>Ink &amp; Whiskers · Local preview</span></footer>`;
+ if(tab==='Reader')window.renderDesk?.();if(tab!=='Quotes')window.syncLocalUI?.();if(tab==='Library')results();if(tab==='Quotes')quoteList()
+}
+render()
+
+
+
+
+function edit(id,seed={}){
+ addBook.state=!id&&$('#query')&&d.open?{query:$('#query').value,results:$('#found'),top:d.scrollTop}:null
+ const b=lookup(id)||seed;
+ const input=(key,label,attrs='')=>`<label>${label}<input name="${key}" ${attrs} value="${esc(b[key])}"></label>`;
+ const text=(key,label)=>`<label>${label}<textarea name="${key}">${esc(b[key])}</textarea></label>`;
+ const numeric='type="number" min="0" inputmode="numeric"';
+ const shelves=[...new Set(books.map(b=>b.shelf).filter(Boolean))];
+ modal(id?'Edit book':'Add book',`${id?'':'<button class="link" onclick="addBook(true)">‹ Back to search</button>'}<form id="bookform">
+ ${input('title','Title','required maxlength="250"')}${input('author','Author')}
+ <label>Status<select name="status">${choices(statuses,b.status)}</select></label>
+ <div class="pair pageFields"><div>${input('pages','Total pages',numeric+' placeholder="Unknown"')}${input('isbn','Edition ISBN','placeholder="Optional · ISBN-10 or ISBN-13"')}<div class="pageTools"><button type="button" class="link" data-page-clear>Clear</button><button type="button" class="link" data-page-find>Find page count</button></div></div>${input('progress','Pages read',numeric)}<div class="pageMatches" aria-live="polite"></div></div>
+ ${input('shelf','Bookshelf','list="shelfNames" placeholder="Choose or create a shelf"')}<datalist id="shelfNames">${choices(shelves)}</datalist>
+ ${input('genre','Genre','list="bookGenres" placeholder="e.g. Science fiction"')}<datalist id="bookGenres">${choices(genreNames())}</datalist>
+ <details><summary>Cover &amp; series</summary>${input('cover','Cover image URL','type="url" pattern="https?://.+" placeholder="https://"')}${input('series','Series')}${input('number','Series number',numeric+' step="any"')}</details>
+ <details ${b.status==='Read'?'open':''}><summary>Rating &amp; review</summary><label>Rating<select name="rating"><option value="">Unrated</option>${Array.from({length:10},(_,i)=>(i+1)/2).map(n=>`<option value="${n}" ${Number(b.rating)===n?'selected':''}>${n} / 5</option>`).join('')}</select></label>${text('review','Review')}</details>
+ <details><summary>Private quotes</summary>${text('quotes','One passage per line')}</details>
+ <div class="sticky"><div class="danger" role="alert"></div><button type="submit">Save book</button></div>
+ </form>`);
+ const f=$('#bookform'),err=f.querySelector('[role=alert]');
+ configurePageLookup(f,b);
+ f.onsubmit=e=>{
+  e.preventDefault();let v=Object.fromEntries(new FormData(f));
+  for(let k in v)v[k]=v[k].trim();
+  if(!v.title){err.textContent='Give the book a title.';return}
+  if(v.status==='Read'&&+v.pages)v.progress=v.pages;
+  if(+v.pages&&+v.progress>+v.pages){err.textContent='Pages read exceeds the book length.';return}
+  if(!id&&books.some(x=>sameBook(x,v))&&!f.querySelector('[name=duplicate]:checked')){
+    err.innerHTML='<label class="duplicate"><input type="checkbox" name="duplicate"> Already in your library. Add another copy?</label>';return
+  }
+  delete v.duplicate;save({...b,...v,id:id||crypto.randomUUID()});d.close();render()
+ };
+ }
+function confirmDelete(id){
+ const b=lookup(id);if(!b)return;
+  modal('Delete book?',`<p>Remove ${esc(b.title)} and its notes from the library? ${b.files?.length?'The downloaded copy will remain on the device shelf.':''}</p><div class="line"><button id="keep">Keep book</button><button class="danger" id="confirmRemove">Delete book</button></div>`);
+  $('#keep').onclick=()=>details(id);
+  $('#confirmRemove').onclick=()=>{save(null,id);d.close();render()}
+}
+let searchRequest;
+async function search(e){
+ e.preventDefault();
+ const q=$('#query').value.trim(),out=$('#found');if(!q)return;d.scrollTop=0;$('#query').blur();
+ searchRequest?.abort();const req=searchRequest=new AbortController();
+ out.innerHTML='<p role="status">Searching Open Library…</p>';
+ const timeout=setTimeout(()=>req.abort(),12000);
+ try{
+ const r=await fetch('https://openlibrary.org/search.json?limit=12&fields=title,author_name,cover_i,number_of_pages_median&q='+encodeURIComponent(q),{signal:req.signal});
+ if(!r.ok)throw Error();
+ const matches=(await r.json()).docs.map(x=>({title:x.title,author:x.author_name?.join(', ')||'',cover:+x.cover_i?'https://covers.openlibrary.org/b/id/'+Number(x.cover_i)+'-M.jpg':'',pages:x.number_of_pages_median||''}));
+ if(searchRequest!==req)return;
+ out.innerHTML=matches.length?'<small>Search results</small>':'<p>No matches found. Try the author’s name or ISBN.</p>';
+ for(const b of matches){
+ const own=books.find(t=>sameBook(t,b));
+ let el=document.createElement('button');el.className='entry';el.innerHTML=cover(b)+`<span><span class="display" style="font-size:20px">${esc(b.title)}</span><br><span class="fine">${esc(b.author)}</span></span><small>${own?'In library':'Add'}</small>`;
+ el.onclick=()=>own?details(own.id):edit(null,b);out.append(el);
+ }
+ }catch{if(searchRequest===req)out.innerHTML='<p>Open Library is unavailable. Try again or add the book by hand.</p>'}
+ finally{clearTimeout(timeout)}
+}
+
+
+function fold(value){return String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim().replace(/\s+/g,' ')}
+function sameBook(a,b){return fold(a.title)===fold(b.title)&&fold(a.author)===fold(b.author)}
+
+function recommendation(n){
+ if(!books.length){notice('Add a book first');return}
+ modal('Recommend to '+n,`<p class="fine">This example stays on your device.</p><form><label>Choose a book<select name="title">${books.map(b=>`<option value="${esc(b.title)}">${esc(b.title)}</option>`).join('')}</select></label><label>Why this book?<textarea name="note" maxlength="500" placeholder="I thought of you when…"></textarea></label><button class="action">Save sample recommendation</button></form>`);
+ d.querySelector('form').onsubmit=e=>{e.preventDefault();data.recs=[{...Object.fromEntries(new FormData(e.target)),n},...(data.recs||[])];persist();d.close();render();notice('Saved locally · Nothing sent')}
+}
+function recList(){
+ return (data.recs||[]).length?`<section class="section"><h2>My recommendations</h2>${data.recs.map(r=>`<article class="entry"><div><small>For ${esc(r.n)} · Sample</small><h3>${esc(r.title)}</h3><p>${esc(r.note)}</p></div></article>`).join('')}</section>`:''
+}
+function shelfEditor(){
+ if(!books.length){addBook();return}
+ modal('Plan a shelf',`<p class="fine">Selected books will move to this shelf.</p><form><label>Shelf name<input name="shelf" required maxlength="70"></label>${books.map(b=>`<label class="check"><input type="checkbox" name="picks" value="${b.id}">${esc(b.title)} <span class="fine">${esc(b.shelf)}</span></label>`).join('')}<div class="sticky"><p class="danger" role="alert"></p><button class="action" style="width:100%">Save shelf</button></div></form>`);
+ d.querySelector('form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),picks=f.getAll('picks'),s=f.get('shelf').trim();if(!picks.length||!s){d.querySelector('[role=alert]').textContent='Name your shelf and choose a book.';return}picks.forEach(id=>lookup(id).shelf=s);persist();d.close();render();notice('Shelf saved')}
+}
+function suggested(){
+ const picks=[['The Tenant of Wildfell Hall','Anne Brontë','A stranger takes up residence in a crumbling manor.','Gothic','#423139'],['A Room with a View','E. M. Forster','An unexpected introduction in Florence.','Classics','#33534f'],['The Time Machine','H. G. Wells','A dinner guest returns from the distant future.','Science fiction','#343852']];
+ return `<section class="section"><small>From the editors</small><h2 style="margin:9px 0 16px">Three for the weekend</h2>${picks.map(([title,author,desc,genre,c],i)=>`<article class="suggestion"><div class="letter" style="background:${c}">${['W','R','T'][i]}</div><div><h3>${esc(title)}</h3><div class="by">${esc(author)}</div><p class="fine">${esc(desc)}</p>${books.some(b=>sameBook(b,{title,author}))?'<small>In library</small>':`<button class="link" onclick="edit(null,{title:'${title}',author:'${author}',genre:'${genre}'})">Add to library</button>`}</div></article>`).join('')}</section>`
+}
+
+
+
+window.addEventListener('popstate',()=>go(location.hash.slice(1),false))
+if(location.hash)go(location.hash.slice(1),false)
+window.addEventListener('storage',e=>{
+ if(e.key!==key||!e.newValue)return
+ const incoming=JSON.parse(e.newValue)
+ if(d.open){notice('Updated in another tab. Close to refresh.');d.addEventListener('close',()=>{data=JSON.parse(localStorage.getItem(key));books=data.books;render()},{once:true});return}
+ data=incoming;books=data.books;render()
+})
+
+
+
+
+
+
+
+
+
+function genreNames(){
+ return [...new Set(books.map(book=>book.genre?.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b))
+}
+function browseShelves(){
+ return `<h1>Bookshelves</h1>
+ <div class="shelfViews" role="group" aria-label="Browse books by">
+  <button type="button" class="link" data-shelf-view="shelf" aria-pressed="true" onclick="showShelfView('shelf')">My shelves</button>
+  <button type="button" class="link" data-shelf-view="genre" aria-pressed="false" onclick="showShelfView('genre')">By genre</button>
+ </div>
+ <div id="shelfView">${shelfView('shelf')}</div>`
+}
+function showShelfView(field){
+ document.querySelectorAll('[data-shelf-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.shelfView===field)))
+ $('#shelfView').innerHTML=shelfView(field)
+}
+function shelfView(field){
+ const isGenre=field==='genre'
+ const groups=new Map()
+ for(const book of books){
+  const name=book[field]?.trim()
+  if(!name)continue
+  const key=fold(name)
+  if(!groups.has(key))groups.set(key,{name,items:[]})
+  groups.get(key).items.push(book)
+ }
+ const sections=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(({name,items})=>
+  `<section class="section"><div class="line"><h2>${esc(name)}</h2><span class="fine">${items.length} ${items.length===1?'book':'books'}</span></div>${grid(items)}</section>`
+ )
+ const action=isGenre?'':row(10,'Create or update a shelf','shelfEditor()')
+ const missing=books.filter(book=>!book.genre?.trim())
+ if(isGenre&&missing.length)sections.push(`<section class="section"><h2>No genre assigned</h2>${grid(missing)}</section>`)
+ return action+(sections.join('')||(isGenre?'<p>Add a genre from a book’s details.</p>':'<p>Your custom shelves will appear here.</p>'))
+}
