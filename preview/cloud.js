@@ -74,6 +74,8 @@ async function sessionStart(){
     if(table==='books'||tab==='Friends'||tab==='Profile')scheduleCloud()
    })
   }
+  // DELETE events lack the owner field. Refresh only the signed-in user's rows.
+  channel.on('postgres_changes',{event:'DELETE',schema:'public',table:'books'},scheduleCloud)
   channel.subscribe(status=>{if(status==='SUBSCRIBED')scheduleCloud()})
   window.addEventListener('online',scheduleCloud)
   if(!accountProfile)go('Profile')
