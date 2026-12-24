@@ -41,10 +41,7 @@ async function renderDesk(){
  try{
  let items=await disk('getAll');items.sort((a,b)=>(loc(b.id).time||b.added)-(loc(a.id).time||a.added))
 
- el.querySelector('#deviceList').innerHTML=`${items.length?`<section class="section"><h2>On my shelf</h2>${items.map(deskRow).join('')}</section>`:''}
-
- <section class="section sources"><h2>Find more to read</h2><p class="fine">Download a permitted edition from a catalogue, then import it above.</p><a href="https://en.wikisource.org/wiki/Category:Ready_for_export" target="_blank" rel="noopener noreferrer">Wikisource ↗</a> · <a href="https://standardebooks.org/ebooks" target="_blank" rel="noopener noreferrer">Standard Ebooks ↗</a></section>
- <p class="fine">Files and reading positions stay in this browser on this device. Clearing site data removes them. Keep a separate copy of your originals.</p>`
+ el.querySelector('#deviceList').innerHTML=items.length?`<section class="section"><h2>On my shelf</h2>${items.map(deskRow).join('')}</section>`:''
  }catch{el.querySelector('#fileStatus').textContent='Local storage is unavailable. Try a regular browser window.'}
 }
 function reportIssue(e){const t=e.name==='QuotaExceededError'?'Storage is full. Free up some space first.':e.message||'Unable to open this file.';if($('#fileStatus'))$('#fileStatus').textContent=t;else notice(t)}
