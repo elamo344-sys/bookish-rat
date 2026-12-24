@@ -112,3 +112,18 @@ header svg.seal{background:none}
  .pageFields label:has(input[name=isbn]){grid-area:2/2}
  .pageTools{justify-content:flex-end;margin-bottom:0}
 }
+
+.account{max-width:680px;margin:24px auto}
+.account form{max-width:440px;gap:12px;margin:18px 0}
+.account article{padding:14px 0;border-top:1px solid var(--rule);overflow-wrap:anywhere}
+.account article button,.account>button{color:var(--gold);padding:10px 12px 10px 0}
+.account .grid{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+#language{font:600 13px system-ui;justify-content:center}
+html[lang=es] nav button{min-width:0}
+@media(max-width:500px){
+ header .tools button{width:34px}
+ header .brand{font-size:clamp(16px,5vw,22px);white-space:normal;line-height:1.1}
+ header{gap:4px}
+ html[lang=es] nav button{font-size:11px}
+}
+

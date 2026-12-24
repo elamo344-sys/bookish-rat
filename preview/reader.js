@@ -1,7 +1,7 @@
 
 'use strict'
 const deskDB=new Promise((ok,fail)=>{
- const req=indexedDB.open('InkReader',1)
+ const req=indexedDB.open('InkReader'+(user?':'+user.id:''),1)
  req.onupgradeneeded=()=>req.result.createObjectStore('files',{keyPath:'id'})
  req.onerror=()=>fail(req.error)
  req.onsuccess=()=>ok(req.result)
@@ -15,7 +15,7 @@ async function disk(op,argument){
  tx.onabort=()=>fail(tx.error)
  })
 }
-const positionKey=id=>'bookmark-'+id
+const positionKey=id=>'bookmark-'+(user?user.id+':':'')+id
 const loc=id=>JSON.parse(localStorage.getItem(positionKey(id))||'{"index":0,"offset":0,"percent":0,"marks":[],"notes":[]}')
 const remember=(id,p)=>localStorage.setItem(positionKey(id),JSON.stringify(p))
 const clock=t=>[Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
@@ -74,7 +74,7 @@ async function importLocal(file,id=crypto.randomUUID()){
 async function manageLocal(id){
  const b=await disk('get',id);if(!b)return
  modal('Book settings',`<p class="fine">${b.kind.toUpperCase()} · ${Math.max(.01,b.file.size/1048576).toFixed(2)} MB on this device</p><form><label>Title<input required name="title" value="${esc(b.title)}"></label><label>Author<input name="author" value="${esc(b.author)}"></label><button class="action">Save details</button></form><button class="danger" id="dropLocal">Remove downloaded copy</button>`)
- d.querySelector('form').onsubmit=async e=>{e.preventDefault();Object.assign(b,Object.fromEntries(new FormData(e.target)));await disk('put',b);const lib=linked(id);if(lib){lib.title=b.title;lib.author=b.author;persist()}d.close();refreshShelf()}
+ d.querySelector('form').onsubmit=async e=>{e.preventDefault();Object.assign(b,Object.fromEntries(new FormData(e.target)));await disk('put',b);const lib=linked(id);if(lib&&!await save({...lib,title:b.title,author:b.author}))returnd.close();refreshShelf()}
  $('#dropLocal').onclick=()=>{modal('Remove local copy?',`<p>This removes ${esc(b.title)}, its position, bookmarks and saved passages in this preview. The original file stays untouched.</p><button class="danger" id="yesDrop">Remove from this device</button>`);$('#yesDrop').onclick=async()=>{await disk('delete',id);unlinkFile(id);localStorage.removeItem(positionKey(id));d.close();refreshShelf()}}
 }
 async function loadPDF(b){
@@ -318,14 +318,15 @@ function unlinkFile(id){
  b.files=b.files.filter(f=>f.id!==id)
  persist()
 }
-function syncProgress(id){
- const b=linked(id),p=loc(id)
- if(!b||!p.started)return
+async function syncProgress(id){
+ const link=linked(id),p=loc(id)
+ if(!link||!p.started)return
+ const b={...link}
  if(p.percent===100)b.status='Read'
  else if(b.status!=='Read')b.status='Reading'
  if(+b.pages&&b.status!=='Read')b.progress=Math.floor(b.pages*p.percent/100)
  else if(+b.pages)b.progress=+b.pages
- persist()
+ if(await save(b)&&!current&&!d.open)render()
 }
 function fileButtons(b){
  return (b.files||[]).map(f=>{
@@ -389,7 +390,7 @@ function reviewImport(b,already=false){
  entry.files=[...(entry.files||[]).filter(f=>f.id!==b.id),{id:b.id,kind:b.kind}]
  try{
  await disk('put',{...b,...v,title:entry.title,author:entry.author||''})
- save(entry)
+ if(!await save(entry)){if(!already)await disk("delete",b.id);button.disabled=false;return}
  if(loc(b.id).started)syncProgress(b.id)
  if(form.isConnected&&d.open){d.close();render();details(entry.id)}
  else render()

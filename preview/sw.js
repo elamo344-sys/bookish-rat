@@ -1,5 +1,5 @@
-const cacheName='ink-reader-v1'
-const files=['./','./index.html','./phone.html','./reader.css','./style.css','./preview.js','./reader.js','./fflate.js','./pdf.min.mjs','./pdf.worker.min.mjs','./assets/etching.png','./assets/seal.png','./assets/covers.png']
+const cacheName='ink-reader-v2'
+const files=['./','./index.html','./phone.html','./reader.css','./style.css','./cloud.js','./config.js','./language.js','./preview.js','./reader.js','./fflate.js','./pdf.min.mjs','./pdf.worker.min.mjs','./assets/etching.png','./assets/seal.png','./assets/covers.png']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
 self.addEventListener('fetch',e=>{
