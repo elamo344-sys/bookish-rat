@@ -95,3 +95,20 @@ header svg.seal{background:none}
 .pageMatches{grid-column:1/-1;color:var(--soft);font-size:13px}
 .pageMatches:empty{display:none}
 .pageChoice{display:block;width:100%;border-top:1px solid var(--rule);padding:8px 0;color:var(--gold)}
+
+/* Keep page controls together across the full editor width. */
+#bookform .pageFields{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.pageFields>div:first-child{display:contents}
+.pageFields>label{grid-area:1/2}
+.pageFields label:has(input[name=isbn]),.pageTools{grid-column:1/-1}
+.pageTools{align-self:end;align-items:center;gap:4px 18px}
+.pageTools button{min-height:44px}
+.pageMatches{min-width:0;overflow-wrap:anywhere}
+@media(min-width:900px){
+ #bookform>label:last-of-type{grid-column:auto}
+ #bookform>label:has(select[name=status]){grid-column:1}
+ #bookform .pageFields{display:contents}
+ #bookform .pageFields>label{grid-area:3/2}
+ .pageFields label:has(input[name=isbn]){grid-area:2/2}
+ .pageTools{justify-content:flex-end;margin-bottom:0}
+}
