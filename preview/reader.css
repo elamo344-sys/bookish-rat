@@ -50,8 +50,8 @@
  .home .reading{align-self:start}
  main[data-view=Statistics] .figures{grid-template-columns:repeat(4,1fr);margin:30px 0}
  main[data-view=Statistics] .figures b{font-size:41px}
- main[data-view=Quotes]>div.row{max-width:650px}
- main[data-view=Quotes] blockquote{font-size:28px;max-width:40ch}
+ main[data-view=Journal]>div.row{max-width:650px}
+ main[data-view=Journal] blockquote{font-size:28px;max-width:40ch}
  main[data-view=Profile]>.menu{max-width:520px}
  main[data-view=Friends] .entry{max-width:560px}
  main[data-view=Bookshelves] .grid,main[data-view=Profile] .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
@@ -146,3 +146,15 @@ body:has(#nl-badge-frame) #readFoot{padding-bottom:max(var(--badge-space),env(sa
 @media(min-width:900px){
  body:has(#nl-badge-frame) main{padding-bottom:84px}
 }
+.libraryAdd{scroll-margin-top:114px;margin:12px 0 16px;border-block:1px solid var(--rule);padding:4px 0}
+.libraryAdd summary{display:flex;align-items:center;color:var(--gold);gap:10px;cursor:pointer;min-height:44px}
+.libraryAdd summary::-webkit-details-marker{display:none}
+.libraryAdd[open] summary svg{transform:rotate(45deg)}
+.libraryAdd #found{max-height:42dvh;overflow:auto}
+main .shelfViews{gap:4px;display:flex;flex-wrap:wrap}
+main .shelfViews button{padding:0 8px;min-height:44px}
+.journalEntry{border-bottom:1px solid var(--rule);padding:20px 0;overflow-wrap:anywhere}
+.journalEntry .display{display:block;font-size:22px;margin-top:8px}
+.journalEntry p{white-space:pre-wrap;line-height:1.55}
+.journalTools button{min-height:44px}
+@media(max-width:480px){main .shelfViews button{padding:0 4px;font-size:14px}main .shelfViews{justify-content:space-between}}

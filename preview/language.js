@@ -69,6 +69,25 @@ Friends|Amigos
 Bookshelves|Estanterías
 Series|Series
 Quotes|Citas
+Journal|Diario
+Book deleted|Libro eliminado
+Delete note?|¿Eliminar nota?
+Delete note|Eliminar nota
+Cancel|Cancelar
+This removes the note from this device.|Se eliminará esta nota del dispositivo.
+Notes|Notas
+Reviews|Reseñas
+History|Historial
+Only on this device|Solo en este dispositivo
+Public reviews|Reseñas públicas
+New note|Nueva nota
+Note|Nota
+Save note|Guardar nota
+Edit note|Editar nota
+Search journal|Buscar en el diario
+Your book reviews will appear here.|Aquí aparecerán tus reseñas.
+Write a note about a book.|Escribe una nota sobre un libro.
+Future progress updates will appear here.|Aquí verás tus próximos avances de lectura.
 Statistics|Estadísticas
 Profile|Perfil
 More|Más
@@ -270,6 +289,7 @@ function localize(root){
   const src=raw.trim()
   if(!src)return
   let value=language==='es'&&src==='Read'&&el.closest('.localBook')?'Leer':tr(src)
+  if(language==='es'&&src==='Series'&&el.matches('label'))value='Serie'
   if(language==='es'&&el.matches('.figures b,select[name=rating] option,.reading p,.account article p.rating')){
    value=value.replace(/(\d)\.(\d)/g,'$1,$2')
   }

@@ -20,7 +20,8 @@ if(!user && data.separateDemoGenres && !data.retiredSamples){
 }
 persist();
 let tab='Home',statusFilter='',sort='Recent',list=false,query='',onlyStars=false,timer;
-const buttons=['Home','Library','Discover','Friends','Bookshelves','Series','Quotes','Statistics','Profile','More'];
+let shelfMode='shelf',journalMode='quotes'
+const buttons=['Home','Library','Discover','Friends','Bookshelves','Series','Journal','Statistics','Profile','More'];
 const symbols=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21','M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L22 22','M2 21Q2 14 9 14Q16 14 16 21M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M16 4Q22 8 16 11M17 14Q22 15 22 21','M4 3V21M9 3V21M14 4L20 20M2 21H22','M4 6H21M4 12H17M4 18H14','M3 6H10V13L5 19M14 6H21V13L16 19','M4 20V12M12 20V3M20 20V8','M4 21Q4 13 12 13Q20 13 20 21M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0','M4 12h1M12 12h1M20 12h1','M12 3V21M3 12H21','M21 13A9 9 0 1 1 11 3A7 7 0 0 0 21 13Z','M6 6L18 18M6 18L18 6','M9 5L16 12L9 19','M4 12L10 18L21 6','M3 4H21V20H3ZM3 12H21M12 4V20','M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z'];
 const ico=i=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>`;
 $('#profileButton').innerHTML=ico(8)+'<span class="wide">Profile</span>';$('#add').innerHTML=ico(10)+'<span class="wide">Add book</span>';
@@ -28,15 +29,23 @@ function notice(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeou
 function persist(){persistLibrary(data)}
 async function save(obj,deleted){
  if(!await writeCloud(obj?[obj]:[],deleted))return false
+ const prior=obj&&lookup(obj.id)
+ if(deleted)updateJournal(items=>items.filter(item=>item.book!==deleted))
+ if(prior&&((+prior.progress||0)!==(+obj.progress||0)||prior.status!==obj.status))
+  updateJournal(items=>[{id:crypto.randomUUID(),book:obj.id,date:Date.now(),mode:'history',progress:+obj.progress||0,status:obj.status},...items])
  if(deleted){const i=books.findIndex(x=>x.id===deleted);if(i<0)return false;books.splice(i,1)}
  else{let b=books.find(x=>x.id===obj.id);if(b)Object.assign(b,obj);else books.unshift(obj)}
- persist();notice(user?'Saved to your account':deleted?'Removed from library':'Saved on this device');return true
+ persist();notice(deleted?'Book deleted':user?'Saved to your account':'Saved on this device');return true
 }
-function go(name,push=true){if(name==='Discover'){addBook();return}if(name!=='Reader'&&!buttons.slice(0,9).includes(name))name='Home';if(push&&name!==tab)history.pushState(null,'','#'+name);d.close();tab=name;query='';statusFilter='';onlyStars=false;render();window.scrollTo(0,0)}
+function go(name,push=true){
+ if(name==='Series'){shelfMode='series';name='Bookshelves'}
+ else if(name==='Bookshelves')shelfMode='shelf'
+ if(name==='Quotes'){name='Journal';journalMode='quotes'}
+ if(name==='Journal'&&tab!=='Journal')journalMode='quotes';if(name==='Discover'){addBook();return}if(name!=='Reader'&&!buttons.slice(0,9).includes(name))name='Home';if(push&&name!==tab)history.pushState(null,'','#'+name);d.close();tab=name;query='';statusFilter='';onlyStars=false;render();window.scrollTo(0,0)}
 function bookModal(title,body){modal(title,body,true)}
 function modal(title,body,isBook=false){delete d.dataset.sourceLabel;d.innerHTML=`<div class="line modalHead"><h2${isBook?' translate="no"':''}>${esc(title)}</h2><button class="icon" aria-label="Close" onclick="editor.close()">${ico(12)}</button></div>`+body;d.showModal();d.scrollTop=0;d.setAttribute('aria-label',isBook?title:tr(title));d.dataset.mode=d.querySelector('#bookform')?'edit':d.querySelector('.findBook')?'search':'other'}
 const row=(i,label,fn)=>`<button class="menu" onclick="${fn}">${ico(i)}<span>${esc(label)}</span>${ico(13)}</button>`;
-function more(){modal('More',buttons.slice(4,8).map((b,j)=>row(j+4,b,`go('${b}')`)).join(''))}
+function more(){modal('More',[4,6,7].map(i=>row(i,buttons[i],`go('${buttons[i]}')`)).join(''))}
 function appearance(){
  const tones={Forest:'#102a24',Parchment:'#f5efdf',Walnut:'#30201a',Midnight:'#121f34',Burgundy:'#571c2a',Lavender:'#473659',Black:'#000'};
  modal('Reading room colours',Object.entries(tones).map(([v,c])=>`<button class="menu" onclick="setTone('${v}')"><span class="swatch" style="background:${c}"></span><span>${v}</span>${data.tone===v?ico(14):''}</button>`).join('')+'<button class="menu" onclick="switchLanguage()">English / Español</button><p class="fine">Saved in this browser.</p>')
@@ -47,7 +56,7 @@ function cover(b){
  if(!b.cover&&b.files?.some(f=>f.id==="sample"))return '<span class="cover localStory" aria-hidden="true"><img alt="" src="assets/etching.png"><span>Thursday,<br>If Fine</span></span>';if(b.cover)return `<img class="cover" alt="" src="${esc(b.cover)}">`;
  return i<0?`<span class="cover plain">${esc(b.title)}</span>`:`<span class="cover print" style="background-position:${[.5,50,99.5][i%3]}% ${i<3?1:99}%"></span>`
 }
-const entry=b=>`<button class="entry" onclick="details('${b.id}')">${cover(b)}<span><span class="display" style="font-size:20px">${esc(b.title)}</span><br><span class="fine">${esc(b.author)} · ${esc(b.status)}</span>${fileBadge(b)}</span>${ico(13)}</button>`;
+const entry=b=>`<button class="entry" onclick="details('${b.id}')">${cover(b)}<span><span class="display" style="font-size:20px">${esc(b.title)}</span><br><span class="fine">${b.author?esc(b.author)+' · ':''}<span>${esc(b.status)}</span></span>${fileBadge(b)}</span>${ico(13)}</button>`;
 const tile=b=>`<button class="tile" onclick="details('${b.id}')">${cover(b)}<strong>${esc(b.title)}</strong><em>${esc(b.author)}</em>${fileBadge(b)}</button>`;
 const grid=arr=>`<div class="grid">${arr.map(tile).join('')}</div>`;
 const meter=(v,max)=>`<div class="meter"><b style="width:${Math.min(100,max?100*v/max:0)}%"></b></div>`;
@@ -62,7 +71,7 @@ d.querySelector('input').select();d.querySelector('form').onsubmit=async e=>{e.p
 }
 function emptyLibrary(){
  const label='Your library is empty.'
- return '<section class="section"><h2>'+label+'</h2>'+row(10,'Add book','addBook()')+(!user?row(8,'Sign in to sync your library',"go('Profile')"):'')+'</section>'
+ return '<section class="section"><h2>'+label+'</h2>'+(tab==='Library'?'':row(10,'Add book','addBook()'))+(!user?row(8,'Sign in to sync your library',"go('Profile')"):'')+'</section>'
 }
 function home(){
  if(!books.length)return '<h1>Reading <i>room</i></h1>'+emptyLibrary()
@@ -75,7 +84,10 @@ function home(){
 
 const statuses=['Want to read','Reading','Read','Abandoned'];
 function choices(arr,v){return arr.map(t=>`<option value="${esc(t)}" ${t===v?'selected':''}>${esc(t)}</option>`).join('')}
-function library(){return `<div class="line"><h1>My <i>library</i></h1><span class="fine">${books.length} books</span></div><button class="menu readerLink" onclick="go('Reader')">${ico(1)}<span>Reader &amp; downloads</span>${ico(13)}</button><div class="libraryTools"><input type="search" aria-label="Search library" placeholder="Search title, author or genre" value="${esc(query)}" oninput="query=this.value;results()"><div class="bar"><select aria-label="Reading status" onchange="statusFilter=this.selectedIndex?this.value:'';results()">${choices(['All books',...statuses],statusFilter)}</select><select aria-label="Sort library" onchange="sort=this.value;results()">${choices(['Recent','Title','Author','Rating'],sort)}</select><button class="icon" aria-label="${list?'Grid':'List'} view" onclick="list=!list;render()">${ico(list?15:5)}</button></div></div><div id="results"></div>`}
+function library(){return `<div class="line"><h1>My <i>library</i></h1><span class="fine">${books.length} books</span></div><details class="libraryAdd"><summary>${ico(10)}<span>Add book</span></summary>
+<form class="findBook" onsubmit="search(event)"><input id="query" type="search" required aria-label="Search Open Library" placeholder="Title, author or ISBN" enterkeyhint="search"><button class="action" aria-label="Search Open Library">${ico(2)}</button></form>
+<button class="link manual" onclick="edit()">Add manually</button><div id="found"></div></details>
+<button class="menu readerLink" onclick="go('Reader')">${ico(1)}<span>Reader &amp; downloads</span>${ico(13)}</button><div class="libraryTools"><input type="search" aria-label="Search library" placeholder="Search title, author or genre" value="${esc(query)}" oninput="query=this.value;results()"><div class="bar"><select aria-label="Reading status" onchange="statusFilter=this.selectedIndex?this.value:'';results()">${choices(['All books',...statuses],statusFilter)}</select><select aria-label="Sort library" onchange="sort=this.value;results()">${choices(['Recent','Title','Author','Rating'],sort)}</select><button class="icon" aria-label="${list?'Grid':'List'} view" onclick="list=!list;render()">${ico(list?15:5)}</button></div></div><div id="results"></div>`}
 function results(){
  if(!books.length){$('#results').innerHTML=emptyLibrary();return}
  const arr=books.filter(b=>(!statusFilter||b.status===statusFilter)&&fold([b.title,b.author,b.genre].join(' ')).includes(fold(query)));
@@ -84,29 +96,71 @@ function results(){
 }
 function centralNav(){return `<button class="${tab==='Reader'?'active':''}" onclick="go('Reader')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 11h8M10 18h4"/></svg>Reader</button>`}
 function addBook(back=false){
- const previous=back?addBook.state:null
- modal('Add book',`<form class="findBook" onsubmit="search(event)"><input id="query" type="search" required aria-label="Search Open Library" placeholder="Title, author or ISBN" enterkeyhint="search"><button class="action" aria-label="Search Open Library">${ico(2)}</button></form><button class="link manual" onclick="edit()">Add manually</button><div id="found"></div>`)
- if(previous){
-  $('#query').value=previous.query
-  $('#found').replaceWith(previous.results)
-  d.scrollTop=previous.top
- }else $('#query').focus({preventScroll:true})
+ if(tab!=='Library')go('Library')
+ if(d.open)d.close()
+ const panel=$('.libraryAdd')
+ panel.open=true
+ if(!back){panel.scrollIntoView({block:'start'});$('#query').focus({preventScroll:true})}
 }
-function collections(series){
- if(!series)return browseShelves()
-
- let k=series?'series':'shelf',names=[...new Set(books.map(b=>b[k]).filter(Boolean))];
- return `<h1>${series?'Series':'Bookshelves'}</h1>${series?"":row(10,"Create or update a shelf","shelfEditor()")}${names.map(n=>{
- const arr=books.filter(b=>b[k]===n),read=arr.filter(b=>b.status==='Read').length;
- if(series)arr.sort((a,b)=>+a.number- +b.number);
- return `<section class="section"><div class="line"><h2 translate="no">${esc(n)}</h2><span class="fine">${series?read+' of '+arr.length+' read':arr.length+' on shelf'}</span></div>${series?meter(read,arr.length)+arr.map(b=>`<div class="line"><small style="margin-right:16px">${esc(b.number)||'—'}</small>${entry(b)}</div>`).join(''):grid(arr)}</section>`}).join('')}<p>Set the ${series?'series and reading order':'bookshelf'} when editing a book.</p><button class="link" onclick="go('Library')">Browse library</button>`
+function seriesGroups(){
+ const names=[...new Set(books.map(b=>b.series).filter(Boolean))].sort((a,b)=>a.localeCompare(b))
+ return names.map(n=>{
+  const arr=books.filter(b=>b.series===n).sort((a,b)=>(+a.number||Infinity)-(+b.number||Infinity))
+  const read=arr.filter(b=>b.status==='Read').length
+  return `<section class="section"><div class="line"><h2 translate="no">${esc(n)}</h2><span class="fine">${read} of ${arr.length} read</span></div>${meter(read,arr.length)}${arr.map(b=>`<div class="line"><small style="margin-right:16px">${esc(b.number)||'—'}</small>${entry(b)}</div>`).join('')}</section>`
+ }).join('') || `<p>Set the series and reading order when editing a book.</p><button class="link" onclick="go('Library')">Browse library</button>`
 }
 function note(id){
  if(!books.length){addBook();return}
  modal('Save a passage',`<form><label>Book<select name="book" translate="no">${books.map(b=>`<option value="${b.id}" ${id===b.id?'selected':''}>${esc(b.title)}</option>`).join('')}</select></label><label>Quotation<textarea name="passage" required></textarea></label><label>Page (optional)<input name="page" type="number" min="1"></label><button class="action">Save privately</button></form>`);
  d.querySelector('form').onsubmit=async e=>{e.preventDefault();const {book,passage,page}=Object.fromEntries(new FormData(e.target));if(!passage.trim())return;const b={...lookup(book)};b.quotes=[b.quotes,passage.trim().replace(/\s+/g,' ')+(page?' — p. '+page:'')].filter(Boolean).join('\n');if(!await save(b))return;d.close();render()}
 }
-function quotes(){return `<h1>Favourite <i>quotes</i></h1><div class="row"><input type="search" placeholder="Find a passage" aria-label="Search quotes" value="${esc(query)}" oninput="query=this.value;quoteList()"><button class="icon" aria-label="Add quote" onclick="note()">${ico(10)}</button></div><div class="line"><small>${user?'Private':'Private · On this device'}</small><button class="link" onclick="onlyStars=!onlyStars;render()">${onlyStars?'Show all':'Starred only'}</button></div><div id="quotes"></div>`}
+function journalItems(){
+ return JSON.parse(localStorage.getItem('iw-journal:'+(user?.id||'guest'))||'[]')
+}
+function updateJournal(change){
+ try{localStorage.setItem('iw-journal:'+(user?.id||'guest'),JSON.stringify(change(journalItems())));return true}
+ catch{notice('Could not save');return false}
+}
+function switchJournal(mode){journalMode=mode;query='';onlyStars=false;render()}
+function journal(){
+ const notes=journalMode==='notes',quotes=journalMode==='quotes'
+ return `<h1>Journal</h1><div class="shelfViews journalTabs" role="group" aria-label="Journal">
+ ${Object.entries({quotes:'Quotes',notes:'Notes',reviews:'Reviews',history:'History'}).map(([key,title])=>`<button class="link" aria-pressed="${journalMode===key}" onclick="switchJournal('${key}')">${title}</button>`).join('')}</div>
+ <div class="row"><input type="search" aria-label="Search journal" placeholder="Search journal" value="${esc(query)}" oninput="query=this.value;journalResults()"></div>
+ <div class="line journalTools">${quotes?'<button class="link" onclick="note()">Add quote</button><button class="link" onclick="onlyStars=!onlyStars;render()">'+(onlyStars?'Show all':'Starred only')+'</button>':notes?'<button class="link" onclick="writeNote()">New note</button>':''}</div>
+ <small>${quotes?(user?'Private':'Private · On this device'):journalMode==='reviews'?(user?'Public reviews':'On this device'):'Only on this device'}</small><div id="quotes"></div>`
+}
+function removeNote(id){
+ modal('Delete note?',`<p>This removes the note from this device.</p><div class="line"><button onclick="editor.close()">Cancel</button><button class="danger" id="removeNote">Delete note</button></div>`)
+ $('#removeNote').onclick=()=>{if(updateJournal(items=>items.filter(x=>x.id!==id))){d.close();journalResults()}}
+}
+function writeNote(id){
+ if(!books.length){addBook();return}
+ const existing=journalItems().find(item=>item.id===id)
+ modal(existing?'Edit note':'New note',`<form><label>Book<select translate="no" name="book">${books.map(b=>`<option value="${b.id}" ${existing?.book===b.id?'selected':''}>${esc(b.title)}</option>`).join('')}</select></label><label>Note<textarea name="body" rows="6" required>${esc(existing?.body)}</textarea></label><p class="fine">Only on this device</p><button class="action">Save note</button></form>`)
+ d.querySelector('form').onsubmit=e=>{
+  e.preventDefault()
+  const v=Object.fromEntries(new FormData(e.target))
+  if(!v.body.trim())return
+  const item={...v,id:id||crypto.randomUUID(),mode:'notes',date:Date.now()}
+  if(updateJournal(items=>[item,...items.filter(x=>x.id!==item.id)])){d.close();query='';render()}
+ }
+}
+function journalResults(){
+ if(journalMode==='quotes')return quoteList()
+ const reviews=journalMode==='reviews'
+ const items=reviews?books.filter(b=>b.review?.trim()).map(b=>({book:b.id,body:b.review})):journalItems().filter(x=>x.mode===journalMode)
+ const empty=reviews?'Your book reviews will appear here.':journalMode==='notes'?'Write a note about a book.':'Future progress updates will appear here.'
+ $('#quotes').innerHTML=items.map(item=>{
+  const b=lookup(item.book)
+  if(!b||!fold([b.title,b.author,item.body].join(' ')).includes(fold(query)))return ''
+  const date=item.date?new Date(item.date).toLocaleString(language==='es'?'es-ES':'en-GB',{dateStyle:'medium',timeStyle:'short'}):''
+  return `<article class="journalEntry"><small>${date}</small><button class="display" translate="no" onclick="details('${b.id}')">${esc(b.title)}</button>
+  ${item.body?`<p translate="no">${esc(item.body)}</p>`:`<p><span>${esc(item.status)}</span>${item.progress?' · <span>Page '+Number(item.progress)+'</span>':''}</p>`}
+  ${reviews?`<button class="link" onclick="edit('${b.id}')">Edit book</button>`:item.mode==='notes'&&/^[a-f0-9-]+$/.test(item.id)?`<button class="link" onclick="writeNote('${item.id}')">Edit note</button> <button class="link danger" onclick="removeNote('${item.id}')">Delete note</button>`:''}</article>`
+ }).join('')||`<p>${empty}</p>`
+}
 function star(id,i){let k=id+':'+i;data.faves=data.faves.includes(k)?data.faves.filter(x=>x!==k):[...data.faves,k];persist();quoteList()}
 function quoteList(){window.syncLocalUI?.();
  $('#quotes').innerHTML=books.map(b=>(b.quotes||'').split('\n').map((q,i)=>{
@@ -130,17 +184,18 @@ function profile(){return `<h1>${esc(data.name)}’s <i>profile</i></h1><small>L
 function editProfile(){modal('Edit profile',`<form><label>Display name<input name="display" maxlength="30" required value="${esc(data.name)}"></label><label>About me<textarea name="bio">${esc(data.bio)}</textarea></label><button class="action">Save in preview</button></form>`);d.querySelector('form').onsubmit=async e=>{e.preventDefault();data.name=e.target.display.value;data.bio=e.target.bio.value;persist();d.close();render()}}
 function jumpToStatus(value){go('Library');statusFilter=value;render()}
 function render(){
+ const openSearch=tab==='Library'&&!d.open&&m.querySelector('.libraryAdd[open]')
  m.dataset.view=tab;
  const profileButton=$('#profileButton')
  if(tab==='Profile')profileButton.setAttribute('aria-current','page')
  else profileButton.removeAttribute('aria-current')
  document.title='Ink & Whiskers · '+tr(tab==='Home'?'Reading room':tab);
  document.documentElement.dataset.tone=data.tone;
- nav.innerHTML=buttons.map((n,i)=>i===8?'':i===2?centralNav():`<button class="${i===9?'more':i>3?'extra':''} ${tab===n||i===9&&(buttons.slice(4,8).includes(tab))?'active':''}" ${tab===n?'aria-current="page"':''} onclick="${i===9?'more()':`go('${n}')`}">${ico(i)}${n}</button>`).join('');
- m.innerHTML=({Reader:()=>'<div id="readingDesk"></div>',Home:home,Library:library,Bookshelves:()=>collections(false),Series:()=>collections(true),Quotes:quotes,Statistics:stats,Friends:()=>'',Profile:()=>''})[tab]()+(tab==='Profile'?'':`<footer><span><button class="link" onclick="go('Profile')">${user?esc(accountProfile?.username||'Profile'):'Guest · Sign in'}</button></span></footer>`);
+ nav.innerHTML=buttons.map((n,i)=>i===8||i===5?'':i===2?centralNav():`<button class="${i===9?'more':i>3?'extra':''} ${tab===n||i===9&&(buttons.slice(4,8).includes(tab))?'active':''}" ${tab===n?'aria-current="page"':''} onclick="${i===9?'more()':`go('${n}')`}">${ico(i)}${n}</button>`).join('');
+ m.innerHTML=({Reader:()=>'<div id="readingDesk"></div>',Home:home,Library:library,Bookshelves:browseShelves,Journal:journal,Statistics:stats,Friends:()=>'',Profile:()=>''})[tab]();
  if(['Profile','Friends'].includes(tab))showAccount();
  if(tab==='Profile')m.insertAdjacentHTML('afterbegin',`<section class="profileSettings"><h1>Profile</h1>${row(11,'Appearance','appearance()')}</section>`)
- if(tab==='Reader')window.renderDesk?.();if(tab!=='Quotes')window.syncLocalUI?.();if(tab==='Library')results();if(tab==='Quotes')quoteList()
+ if(tab==='Reader')window.renderDesk?.();if(tab!=='Journal')window.syncLocalUI?.();if(tab==='Library'){if(openSearch)m.querySelector('.libraryAdd').replaceWith(openSearch);results()};if(tab==='Journal')journalResults()
 }
 render()
 
@@ -148,7 +203,7 @@ render()
 
 
 function edit(id,seed={}){
- addBook.state=!id&&$('#query')&&d.open?{query:$('#query').value,results:$('#found'),top:d.scrollTop}:null
+
  const b=lookup(id)||seed;
  const input=(key,label,attrs='')=>`<label>${label}<input name="${key}" ${attrs} value="${esc(b[key])}"></label>`;
  const text=(key,label)=>`<label>${label}<textarea name="${key}">${esc(b[key])}</textarea></label>`;
@@ -176,7 +231,7 @@ function edit(id,seed={}){
   if(!id&&books.some(x=>sameBook(x,v))&&!f.querySelector('[name=duplicate]:checked')){
     err.innerHTML='<label class="duplicate"><input type="checkbox" name="duplicate"> Already in your library. Add another copy?</label>';return
   }
-  delete v.duplicate;if(!await save({...b,...v,id:id||crypto.randomUUID()}))return;d.close();render()
+  delete v.duplicate;if(!await save({...b,...v,id:id||crypto.randomUUID()}))return;if(!id&&m.querySelector('.libraryAdd')){m.querySelector('.libraryAdd').open=false;query='';statusFilter=''}d.close();render()
  };
  }
 function confirmDelete(id){
@@ -247,16 +302,15 @@ function genreNames(){
 function browseShelves(){
  return `<h1>Bookshelves</h1>
  <div class="shelfViews" role="group" aria-label="Browse books by">
-  <button type="button" class="link" data-shelf-view="shelf" aria-pressed="true" onclick="showShelfView('shelf')">My shelves</button>
-  <button type="button" class="link" data-shelf-view="genre" aria-pressed="false" onclick="showShelfView('genre')">By genre</button>
+  ${[['shelf','My shelves'],['genre','By genre'],['series','Series']].map(([key,label])=>`<button type="button" class="link" data-shelf-view="${key}" aria-pressed="${shelfMode===key}" onclick="showShelfView('${key}')">${label}</button>`).join('')}
  </div>
- <div id="shelfView">${shelfView('shelf')}</div>`
+ <div id="shelfView">${shelfView(shelfMode)}</div>`
 }
-function showShelfView(field){
+function showShelfView(field){shelfMode=field;
  document.querySelectorAll('[data-shelf-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.shelfView===field)))
  $('#shelfView').innerHTML=shelfView(field)
 }
-function shelfView(field){
+function shelfView(field){if(field==='series')return seriesGroups()
  const isGenre=field==='genre'
  const groups=new Map()
  for(const book of books){
