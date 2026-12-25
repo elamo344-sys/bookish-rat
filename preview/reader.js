@@ -23,8 +23,7 @@ const allowed=['epub','pdf','txt','mp3','m4b','m4a','ogg','wav']
 const isAudio=b=>!['pdf','epub','txt'].includes(b.kind)
 let current=null,readingFont=Number(localStorage.getItem('iw-size'))||20
 function bookplate(b){
- const t=b.id==='sample'
- return `<span class="plate ${t?'story':''}">${t?'<img src="assets/etching.png" alt="">':ico(isAudio(b)?5:1)}<small>${esc(b.kind)}</small></span>`
+ return `<span class="plate">${ico(isAudio(b)?5:1)}<small>${esc(b.kind)}</small></span>`
 }
 function deskRow(b){
  const lib=linked(b.id);if(lib)b={...b,title:lib.title,author:lib.author}
@@ -34,7 +33,7 @@ function deskRow(b){
 function refreshShelf(){if(tab==="Reader")renderDesk();else syncLocalUI()}
 async function renderDesk(){
  const el=$('#readingDesk');if(!el)return
- el.innerHTML=`<div class="mast"><div><small>On this device</small><h1>The <i>reader</i></h1></div><img class="etch" src="assets/etching.png" alt=""></div>
+ el.innerHTML=`<div class="mast"><div><small>On this device</small><h1>The <i>reader</i></h1></div></div>
  <button class="action import" onclick="document.getElementById('pickBook').click()">${ico(10)} Import a book or audiobook</button>
  <input hidden id="pickBook" type="file" accept="${allowed.map(x=>'.'+x).join(',')}" onchange="if(this.files[0])importLocal(this.files[0])">
  <p class="fine">EPUB, PDF, TXT, MP3, M4B, M4A, OGG or WAV · DRM-free</p><p id="fileStatus" role="status"></p><div id="deviceList"></div>`
