@@ -1,8 +1,8 @@
 'use strict'
 let language=localStorage.getItem('iw-language')==='es'?'es':'en'
-const spanish=Object.fromEntries(`Guest books stay on this device. Signing in opens your existing library.|Los libros de invitado se quedan en este dispositivo. Al iniciar sesión se abre tu biblioteca.
+const spanish=Object.fromEntries(`Guest books stay on this device. Signing in opens your existing library.|Si usas la aplicación sin iniciar sesión, tus libros solo se guardan en este dispositivo.
 Your username, bio, books and reviews are public. Quotes are private.|Tu nombre de usuario, biografía, libros y reseñas son públicos. Las citas son privadas.
-Set the series and reading order when editing a book.|Indica la serie y el orden de lectura al editar un libro.
+Set the series and reading order when editing a book.|Para organizar tus libros por series, edita cada libro e indica la serie y el número que ocupa.
 Star passage|Destacar fragmento
 Unstar passage|Quitar destacado
 From the editors|Selección editorial
@@ -18,7 +18,7 @@ Passage saved|Fragmento guardado
 Bookmark saved|Marcador guardado
 Select some text in the book first.|Primero selecciona texto en el libro.
 Select a shorter passage.|Selecciona un fragmento más corto.
-Link to existing book|Vincular al libro existente
+Link to existing book|Vincular con este libro
 Enter a title or ISBN first.|Escribe un título o ISBN.
 Checking Open Library…|Consultando Open Library…
 Total pages is blank. Save to keep the count unknown.|El total de páginas está vacío. Guarda para dejarlo sin especificar.
@@ -27,10 +27,44 @@ Enter both the title and author to search Open Library.|Escribe el título y el 
 Match the ISBN on your copy.|Comprueba el ISBN de tu ejemplar.
 Online lookup is unavailable. These counts come from the publisher.|No hay conexión. Estas cifras proceden de la editorial.
 Page lookup is unavailable. Try again later.|No se pueden consultar las páginas. Inténtalo más tarde.
-Your library is empty.|Tu biblioteca está vacía.
+Your library is empty.|Aún no tienes libros en tu biblioteca.
+EPUB, PDF, TXT, MP3, M4B, M4A, OGG or WAV · DRM-free|EPUB, PDF, TXT, MP3, M4B, M4A, OGG o WAV · Sin DRM
+No passages to show.|No se han encontrado citas.
+Find a book|Buscar un libro
+Save a passage|Guardar una cita
+Add a book first|Añade un libro primero
+Set goal|Guardar objetivo
+Shelf:|Estantería:
+Add|Añadir
+Searching Open Library…|Buscando en Open Library…
+Search results|Resultados de búsqueda
+No matches found. Try the author’s name or ISBN.|Sin resultados. Prueba con el nombre del autor o el ISBN.
+Open Library is unavailable. Try again or add the book by hand.|Open Library no está disponible. Inténtalo de nuevo o añade el libro manualmente.
+Book settings|Ajustes del libro
+Go to page|Ir a la página
+Bookmarks & passages|Marcadores y citas
+Link to library|Vincular a la biblioteca
+Personal copy|Copia personal
+Resume|Continuar
+Finished|Terminado
+Listen|Escuchar
+Unknown author|Autor desconocido
+Pages|Páginas
+Cover URL|URL de la portada
+Look up the ISBN or title and author on Open Library. Only the search terms are shared.|Busca en Open Library por ISBN o por título y autor. Solo se comparten los términos de búsqueda.
+Select a match to fill blank fields. Page counts are estimates.|Elige un resultado para completar los campos vacíos. El número de páginas es aproximado.
+No matches. Try a shorter title or add details manually.|Sin resultados. Prueba con un título más corto o introduce los datos a mano.
+Lookup unavailable. You can still add the book manually.|La búsqueda no está disponible. Puedes añadir el libro a mano.
+Opening file…|Abriendo archivo…
+Select a supported, non-empty book file.|Selecciona un archivo compatible que no esté vacío.
+Local storage is unavailable. Try a regular browser window.|El almacenamiento local no está disponible. Prueba con una ventana normal del navegador.
+Narrow|Estrechos
+Standard|Normales
+Wide|Amplios
+Monospace|Monoespaciada
 Home|Inicio
 Library|Biblioteca
-Reader|Lector
+Reader|Lectura
 Friends|Amigos
 Bookshelves|Estanterías
 Series|Series
@@ -41,20 +75,20 @@ More|Más
 Main|Principal
 Appearance|Apariencia
 Add book|Añadir libro
-Guest · Sign in|Invitado · Iniciar sesión
+Guest · Sign in|Iniciar sesión
 Reading room|Sala de lectura
 Reading|Leyendo
-Now reading|Leyendo ahora
+Now reading|En curso
 Update progress|Actualizar progreso
 Choose your next read|Elige tu próxima lectura
 Up next|Próximas lecturas
 View library|Ver biblioteca
-From your margins|De tus anotaciones
+From your margins|Una de tus citas
 My|Mi
 library|biblioteca
-Reader & downloads|Lector y descargas
+Reader & downloads|Lectura y descargas
 Search library|Buscar en la biblioteca
-Search title, author or genre|Buscar título, autor o género
+Search title, author or genre|Buscar por título, autor o género
 Reading status|Estado de lectura
 Sort library|Ordenar biblioteca
 Grid view|Cuadrícula
@@ -67,10 +101,10 @@ Recent|Recientes
 Title|Título
 Author|Autor
 Rating|Puntuación
-No matching books.|No hay coincidencias.
+No matching books.|No se han encontrado libros.
 Clear filters|Borrar filtros
 Close|Cerrar
-Log a page|Registrar página
+Log a page|Actualizar progreso
 Edit book|Editar libro
 Delete book|Eliminar libro
 Review|Reseña
@@ -78,9 +112,9 @@ Private notes|Notas privadas
 Add a quote|Añadir una cita
 Add quote|Añadir cita
 Page|Página
-Current page|Página actual
+Current page|¿Por qué página vas?
 Save progress|Guardar progreso
-Reading room colours|Colores de la sala
+Reading room colours|Tema de la aplicación
 Forest|Bosque
 Parchment|Pergamino
 Walnut|Nogal
@@ -88,18 +122,18 @@ Midnight|Medianoche
 Burgundy|Burdeos
 Lavender|Lavanda
 Black|Negro
-Saved in this browser.|Guardado en este navegador.
+Saved in this browser.|El tema se guarda en este navegador.
 Search Open Library|Buscar en Open Library
 Title, author or ISBN|Título, autor o ISBN
 Add manually|Añadir manualmente
 ‹ Back to search|‹ Volver a la búsqueda
 Status|Estado
-Total pages|Páginas totales
+Total pages|Total de páginas
 Edition ISBN|ISBN de la edición
 Optional · ISBN-10 or ISBN-13|Opcional · ISBN-10 o ISBN-13
 Unknown|Sin datos
 Clear|Borrar
-Find page count|Buscar número de páginas
+Find page count|Consultar páginas
 Pages read|Páginas leídas
 Bookshelf|Estantería
 Choose or create a shelf|Elige o crea una estantería
@@ -124,7 +158,7 @@ Removed from library|Eliminado de la biblioteca
 My shelves|Mis estanterías
 By genre|Por género
 Browse books by|Agrupar libros por
-Create or update a shelf|Crear o actualizar una estantería
+Create or update a shelf|Crear o editar una estantería
 Your custom shelves will appear here.|Aquí aparecerán tus estanterías.
 No genre assigned|Sin género
 Shelf name|Nombre de la estantería
@@ -137,16 +171,16 @@ Page (optional)|Página (opcional)
 Save privately|Guardar en privado
 Find a passage|Buscar un fragmento
 Search quotes|Buscar citas
-Private · On this device|Privado · En este dispositivo
-Private|Privado
+Private · On this device|Solo tú puedes ver estas citas
+Private|Solo tú puedes ver estas citas
 Starred only|Solo favoritas
 Show all|Mostrar todo
 Reading goal|Objetivo de lectura
-Edit goal|Editar objetivo
-Books to finish|Libros por terminar
+Edit goal|Cambiar objetivo
+Books to finish|¿Cuántos libros quieres leer?
 Save goal|Guardar objetivo
 Books owned|Libros en la biblioteca
-Books finished|Libros terminados
+Books finished|Libros leídos
 Pages logged|Páginas leídas
 Average rating|Puntuación media
 By status|Por estado
@@ -178,10 +212,9 @@ Could not save|No se pudo guardar
 Saving…|Guardando…
 Retry|Reintentar
 On this device|En este dispositivo
-The|El
-reader|lector
-Import a book or audiobook|Importar libro o audiolibro
-On my shelf|En mi estantería
+
+Import a book or audiobook|Importar un libro o audiolibro
+On my shelf|Mis archivos
 Free short story · 3 chapters|Relato gratuito · 3 capítulos
 Download & review|Descargar y revisar
 Find more to read|Encuentra más lecturas
@@ -200,17 +233,17 @@ Quote|Cita
 Bookmark|Marcador
 Mark finished|Marcar como terminado
 Go|Ir
-Bookmark this position|Añadir marcador aquí
-Device shelf|En el dispositivo
-From the reader|Del lector
+Bookmark this position|Marcar esta página
+Device shelf|Mis archivos
+From the reader|Citas guardadas al leer
 Typesetting|Formato de lectura
 Typeface|Tipo de letra
 Margins|Márgenes
 Apply|Aplicar
 Contents|Contenido
-Find missing details|Buscar datos faltantes
+Find missing details|Completar datos del libro
 Add to library|Añadir a la biblioteca
-Review book details|Revisar datos del libro
+Review book details|Revisa los datos del libro
 Optional|Opcional
 Library details|Detalles del libro
 Continue reading|Seguir leyendo
@@ -220,21 +253,25 @@ A book arrives at a button shop, sixty years after the library closed. The borro
 function tr(s){
  if(language!=='es')return s
  if(Object.hasOwn(spanish,s))return spanish[s]
- return s.replace('Shelf: ','Estantería: ').replace(/^(\d+) of (\d+) read$/,'$1 de $2 leídos').replace(/ · (Want to read|Reading|Read|Abandoned)$/,(_,v)=>' · '+spanish[v]).replace(/^(\d+) pages selected. Save to apply.$/,'$1 páginas seleccionadas. Guarda para aplicar.').replace('Match the ISBN on your copy.','Comprueba el ISBN de tu ejemplar.').replace('Publisher listing','Ficha editorial').replace(/^(\d+) books?$/,(_,n)=>n+(n==='1'?' libro':' libros')).replace(/^Page (\d+)/,'Página $1').replace(/\bof (\d+)/,'de $1').replace(' books finished',' libros terminados').replace(/^(\d+) pages ·/,'$1 páginas ·').replace(/^From /,'De ').replace(/^Open /,'Abrir ').replace(/^Remove (.*) and its notes from the library\?/,'¿Eliminar $1 y sus notas de la biblioteca?').replace('The downloaded copy will remain on the device shelf.','La copia descargada seguirá en el dispositivo.')
+ if(/^Current page of \d+$/.test(s))return 'Página actual (de '+s.split(' ').pop()+')'
+ if(/^Searching Open Library for /.test(s))return s.replace('Searching Open Library for ','Buscando en Open Library: ').replace('” by ','”, de ')
+ if(/^\d+ of \d+ books finished$/.test(s))return s.replace(' of ',' de ').replace(' books finished',' libros leídos')
+ if(/^\d+ of \d+ read$/.test(s))return s.replace(' of ',' de ').replace(' read',s.endsWith(' of 1 read')?' leído':' leídos')
+ return s.replace(/^Resume · /,'Continuar · ').replace(/^Finished · /,'Terminado · ').replace(/^Read (?=[A-Z])/,'Leer ').replace(/^Listen /,'Escuchar ').replace(/^Manage /,'Gestionar ').replace(' · Local copy',' · Copia local').replace(' MB on this device',' MB en este dispositivo').replace('Shelf: ','Estantería: ').replace(/^(\d+) of (\d+) read$/,'$1 de $2 leídos').replace(/ · (Want to read|Reading|Read|Abandoned)$/,(_,v)=>' · '+spanish[v]).replace(/^(\d+) pages selected. Save to apply.$/,'$1 páginas seleccionadas. Guarda para aplicar.').replace('Match the ISBN on your copy.','Comprueba el ISBN de tu ejemplar.').replace('Publisher listing','Ficha editorial').replace(/^(\d+) books?$/,(_,n)=>n+(n==='1'?' libro':' libros')).replace(/^Page (\d+)/,'Página $1').replace(/\bof (\d+)/,'de $1').replace(' books finished',' libros terminados').replace(/^(\d+) pages ·/,'$1 páginas ·').replace(/^From /,'De ').replace(/^Open /,'Abrir ').replace(/^Remove (.*) and its notes from the library\?/,'¿Eliminar $1 y sus notas de la biblioteca?').replace('The downloaded copy will remain on the device shelf.','La copia descargada seguirá en el dispositivo.')
 }
 const originals=new WeakMap()
 function localize(root){
  if(!root?.isConnected)return
  if(root.nodeType===3){
   const el=root.parentElement
-  if(!el||el.closest('script,style,textarea,.prose,blockquote,.tile,.by,.cover,.display,.openTitle,datalist,[translate=no],.account article h3,.account article p'))return
+  if(!el||el.closest('script,style,textarea,.prose,blockquote,.tile,.by,.cover,.display,.openTitle,datalist,[translate=no],.account article h3,.account article p,.quote button.link,.chapterRail,footer button:not([onclick])'))return
   const old=originals.get(root)
   const raw=old?.shown===root.data?old.raw:root.data
   const src=raw.trim()
   if(!src)return
-  let value=tr(src)
+  let value=language==='es'&&src==='Read'&&el.closest('.localBook')?'Leer':tr(src)
   if(language==='es'&&el.closest('h1')){
-   const pair={'room':['Sala de','lectura'],'statistics':['Estadísticas','de lectura'],'quotes':['Citas','favoritas']}[el.closest('h1').querySelector('i')?.dataset.word]
+   const pair={'reader':['Leer y','escuchar'],'room':['Sala de','lectura'],'statistics':['Estadísticas','de lectura'],'quotes':['Citas','favoritas']}[el.closest('h1').querySelector('i')?.dataset.word]
    if(pair)value=pair[el.tagName==='I'?1:0]
   }
   const shown=raw.replace(src,()=>value)
@@ -266,6 +303,7 @@ function switchLanguage(){
  language=language==='es'?'en':'es'
  localStorage.setItem('iw-language',language)
  applyLanguage()
+ if(typeof tab!=='undefined')document.title='Ink & Whiskers · '+tr(tab==='Home'?'Reading room':tab)
  if(typeof render==='function'&&!document.querySelector('dialog[open],main form:focus-within')&&tab==='Home')render()
 }
 document.querySelector('#language').onclick=switchLanguage
