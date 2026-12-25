@@ -231,9 +231,9 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 
 async function syncLocalUI(){
  const active=tab
- if(!['Home','Quotes','Library'].includes(active))return
+ if(!['Home','Journal','Library'].includes(active))return
  const items=await disk('getAll')
- if(active!==tab)return
+ if(active!==tab||(active==='Journal'&&journalMode!=='quotes'))return
  document.querySelectorAll('.linkedReader').forEach(el=>el.remove())
  const recent=items.filter(b=>loc(b.id).started&&loc(b.id).percent<100).sort((a,b)=>loc(b.id).time-loc(a.id).time)
  const box=document.createElement('section');box.className='linkedReader'
