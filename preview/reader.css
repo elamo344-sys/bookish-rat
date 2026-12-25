@@ -158,3 +158,19 @@ main .shelfViews button{padding:0 8px;min-height:44px}
 .journalEntry p{white-space:pre-wrap;line-height:1.55}
 .journalTools button{min-height:44px}
 @media(max-width:480px){main .shelfViews button{padding:0 4px;font-size:14px}main .shelfViews{justify-content:space-between}}
+header #friendButton{display:none}
+@media(max-width:899px){
+ nav .desktopFriends{display:none}
+ nav .shelfNav{flex:1.28}
+ header #friendButton{display:inline-flex;align-items:center;justify-content:center;width:40px;height:44px}
+ header #friendButton[aria-current]{background:var(--tint);box-shadow:inset 0 0 0 1px var(--rule);border-radius:8px}
+ header .tools{flex-shrink:0}
+}
+@media(max-width:399px){
+ header .brand{display:block;white-space:normal;line-height:1.03;max-width:5em}
+ header .brand i::after{content:"";display:block}
+}
+@media(max-width:345px){
+ header .brand{font-size:15px}
+ nav .shelfNav{flex:1.38}
+}
