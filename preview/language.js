@@ -1,7 +1,7 @@
 'use strict'
 let language=localStorage.getItem('iw-language')==='es'?'es':'en'
 const spanish=Object.fromEntries(`Guest books stay on this device. Signing in opens your existing library.|Si usas la aplicación sin iniciar sesión, tus libros solo se guardan en este dispositivo.
-Your username, bio, books and reviews are public. Quotes are private.|Tu nombre de usuario, biografía, libros y reseñas son públicos. Las citas son privadas.
+Your username, bio, books and reviews are public. Quotes are private.|Tu nombre de usuario, tu biografía, tus libros y tus reseñas son públicos. Solo tú puedes ver tus citas.
 Set the series and reading order when editing a book.|Para organizar tus libros por series, edita cada libro e indica la serie y el número que ocupa.
 Star passage|Destacar fragmento
 Unstar passage|Quitar destacado
@@ -29,7 +29,7 @@ Online lookup is unavailable. These counts come from the publisher.|No hay conex
 Page lookup is unavailable. Try again later.|No se pueden consultar las páginas. Inténtalo más tarde.
 Your library is empty.|Aún no tienes libros en tu biblioteca.
 EPUB, PDF, TXT, MP3, M4B, M4A, OGG or WAV · DRM-free|EPUB, PDF, TXT, MP3, M4B, M4A, OGG o WAV · Sin DRM
-No passages to show.|No se han encontrado citas.
+No passages to show.|No hay citas que mostrar.
 Find a book|Buscar un libro
 Save a passage|Guardar una cita
 Add a book first|Añade un libro primero
@@ -101,7 +101,7 @@ Recent|Recientes
 Title|Título
 Author|Autor
 Rating|Puntuación
-No matching books.|No se han encontrado libros.
+No matching books.|No hay libros que coincidan con tu búsqueda.
 Clear filters|Borrar filtros
 Close|Cerrar
 Log a page|Actualizar progreso
@@ -112,7 +112,7 @@ Private notes|Notas privadas
 Add a quote|Añadir una cita
 Add quote|Añadir cita
 Page|Página
-Current page|¿Por qué página vas?
+Current page|¿En qué página estás?
 Save progress|Guardar progreso
 Reading room colours|Tema de la aplicación
 Forest|Bosque
@@ -133,7 +133,7 @@ Edition ISBN|ISBN de la edición
 Optional · ISBN-10 or ISBN-13|Opcional · ISBN-10 o ISBN-13
 Unknown|Sin datos
 Clear|Borrar
-Find page count|Consultar páginas
+Find page count|Buscar el total de páginas
 Pages read|Páginas leídas
 Bookshelf|Estantería
 Choose or create a shelf|Elige o crea una estantería
@@ -256,7 +256,7 @@ function tr(s){
  if(/^Current page of \d+$/.test(s))return 'Página actual (de '+s.split(' ').pop()+')'
  if(/^Searching Open Library for /.test(s))return s.replace('Searching Open Library for ','Buscando en Open Library: ').replace('” by ','”, de ')
  if(/^\d+ of \d+ books finished$/.test(s))return s.replace(' of ',' de ').replace(' books finished',' libros leídos')
- if(/^\d+ of \d+ read$/.test(s))return s.replace(' of ',' de ').replace(' read',s.endsWith(' of 1 read')?' leído':' leídos')
+ if(/^\d+ of \d+ read$/.test(s))return 'Libros leídos: '+s.replace(' of ',' de ').replace(' read','')
  return s.replace(/^Resume · /,'Continuar · ').replace(/^Finished · /,'Terminado · ').replace(/^Read (?=[A-Z])/,'Leer ').replace(/^Listen /,'Escuchar ').replace(/^Manage /,'Gestionar ').replace(' · Local copy',' · Copia local').replace(' MB on this device',' MB en este dispositivo').replace('Shelf: ','Estantería: ').replace(/^(\d+) of (\d+) read$/,'$1 de $2 leídos').replace(/ · (Want to read|Reading|Read|Abandoned)$/,(_,v)=>' · '+spanish[v]).replace(/^(\d+) pages selected. Save to apply.$/,'$1 páginas seleccionadas. Guarda para aplicar.').replace('Match the ISBN on your copy.','Comprueba el ISBN de tu ejemplar.').replace('Publisher listing','Ficha editorial').replace(/^(\d+) books?$/,(_,n)=>n+(n==='1'?' libro':' libros')).replace(/^Page (\d+)/,'Página $1').replace(/\bof (\d+)/,'de $1').replace(' books finished',' libros terminados').replace(/^(\d+) pages ·/,'$1 páginas ·').replace(/^From /,'De ').replace(/^Open /,'Abrir ').replace(/^Remove (.*) and its notes from the library\?/,'¿Eliminar $1 y sus notas de la biblioteca?').replace('The downloaded copy will remain on the device shelf.','La copia descargada seguirá en el dispositivo.')
 }
 const originals=new WeakMap()
@@ -270,6 +270,9 @@ function localize(root){
   const src=raw.trim()
   if(!src)return
   let value=language==='es'&&src==='Read'&&el.closest('.localBook')?'Leer':tr(src)
+  if(language==='es'&&el.matches('.figures b,select[name=rating] option,.reading p,.account article p.rating')){
+   value=value.replace(/(\d)\.(\d)/g,'$1,$2')
+  }
   if(language==='es'&&el.closest('h1')){
    const pair={'reader':['Leer y','escuchar'],'room':['Sala de','lectura'],'statistics':['Estadísticas','de lectura'],'quotes':['Citas','favoritas']}[el.closest('h1').querySelector('i')?.dataset.word]
    if(pair)value=pair[el.tagName==='I'?1:0]
