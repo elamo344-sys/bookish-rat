@@ -23,7 +23,7 @@ let tab='Home',statusFilter='',sort='Recent',list=false,query='',onlyStars=false
 const buttons=['Home','Library','Discover','Friends','Bookshelves','Series','Quotes','Statistics','Profile','More'];
 const symbols=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21','M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L22 22','M2 21Q2 14 9 14Q16 14 16 21M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M16 4Q22 8 16 11M17 14Q22 15 22 21','M4 3V21M9 3V21M14 4L20 20M2 21H22','M4 6H21M4 12H17M4 18H14','M3 6H10V13L5 19M14 6H21V13L16 19','M4 20V12M12 20V3M20 20V8','M4 21Q4 13 12 13Q20 13 20 21M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0','M4 12h1M12 12h1M20 12h1','M12 3V21M3 12H21','M21 13A9 9 0 1 1 11 3A7 7 0 0 0 21 13Z','M6 6L18 18M6 18L18 6','M9 5L16 12L9 19','M4 12L10 18L21 6','M3 4H21V20H3ZM3 12H21M12 4V20','M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z'];
 const ico=i=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>`;
-$('#theme').innerHTML=ico(11)+'<span class="wide">Appearance</span>';$('#add').innerHTML=ico(10)+'<span class="wide">Add book</span>';
+$('#profileButton').innerHTML=ico(8)+'<span class="wide">Profile</span>';$('#add').innerHTML=ico(10)+'<span class="wide">Add book</span>';
 function notice(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',1900)}
 function persist(){persistLibrary(data)}
 async function save(obj,deleted){
@@ -36,7 +36,7 @@ function go(name,push=true){if(name==='Discover'){addBook();return}if(name!=='Re
 function bookModal(title,body){modal(title,body,true)}
 function modal(title,body,isBook=false){delete d.dataset.sourceLabel;d.innerHTML=`<div class="line modalHead"><h2${isBook?' translate="no"':''}>${esc(title)}</h2><button class="icon" aria-label="Close" onclick="editor.close()">${ico(12)}</button></div>`+body;d.showModal();d.scrollTop=0;d.setAttribute('aria-label',isBook?title:tr(title));d.dataset.mode=d.querySelector('#bookform')?'edit':d.querySelector('.findBook')?'search':'other'}
 const row=(i,label,fn)=>`<button class="menu" onclick="${fn}">${ico(i)}<span>${esc(label)}</span>${ico(13)}</button>`;
-function more(){modal('More',buttons.slice(4,9).map((b,j)=>row(j+4,b,`go('${b}')`)).join(''))}
+function more(){modal('More',buttons.slice(4,8).map((b,j)=>row(j+4,b,`go('${b}')`)).join(''))}
 function appearance(){
  const tones={Forest:'#102a24',Parchment:'#f5efdf',Walnut:'#30201a',Midnight:'#121f34',Burgundy:'#571c2a',Lavender:'#473659',Black:'#000'};
  modal('Reading room colours',Object.entries(tones).map(([v,c])=>`<button class="menu" onclick="setTone('${v}')"><span class="swatch" style="background:${c}"></span><span>${v}</span>${data.tone===v?ico(14):''}</button>`).join('')+'<button class="menu" onclick="switchLanguage()">English / Español</button><p class="fine">Saved in this browser.</p>')
@@ -131,11 +131,15 @@ function editProfile(){modal('Edit profile',`<form><label>Display name<input nam
 function jumpToStatus(value){go('Library');statusFilter=value;render()}
 function render(){
  m.dataset.view=tab;
+ const profileButton=$('#profileButton')
+ if(tab==='Profile')profileButton.setAttribute('aria-current','page')
+ else profileButton.removeAttribute('aria-current')
  document.title='Ink & Whiskers · '+tr(tab==='Home'?'Reading room':tab);
  document.documentElement.dataset.tone=data.tone;
- nav.innerHTML=buttons.map((n,i)=>i===2?centralNav():`<button class="${i===9?'more':i>3?'extra':''} ${tab===n||i===9&&(buttons.indexOf(tab)>3)?'active':''}" ${tab===n?'aria-current="page"':''} onclick="${i===9?'more()':`go('${n}')`}">${ico(i)}${n}</button>`).join('');
- m.innerHTML=({Reader:()=>'<div id="readingDesk"></div>',Home:home,Library:library,Bookshelves:()=>collections(false),Series:()=>collections(true),Quotes:quotes,Statistics:stats,Friends:()=>'',Profile:()=>''})[tab]()+`<footer><span><button class="link" onclick="go('Profile')">${user?esc(accountProfile?.username||'Profile'):'Guest · Sign in'}</button></span></footer>`;
+ nav.innerHTML=buttons.map((n,i)=>i===8?'':i===2?centralNav():`<button class="${i===9?'more':i>3?'extra':''} ${tab===n||i===9&&(buttons.slice(4,8).includes(tab))?'active':''}" ${tab===n?'aria-current="page"':''} onclick="${i===9?'more()':`go('${n}')`}">${ico(i)}${n}</button>`).join('');
+ m.innerHTML=({Reader:()=>'<div id="readingDesk"></div>',Home:home,Library:library,Bookshelves:()=>collections(false),Series:()=>collections(true),Quotes:quotes,Statistics:stats,Friends:()=>'',Profile:()=>''})[tab]()+(tab==='Profile'?'':`<footer><span><button class="link" onclick="go('Profile')">${user?esc(accountProfile?.username||'Profile'):'Guest · Sign in'}</button></span></footer>`);
  if(['Profile','Friends'].includes(tab))showAccount();
+ if(tab==='Profile')m.insertAdjacentHTML('afterbegin',`<section class="profileSettings"><h1>Profile</h1>${row(11,'Appearance','appearance()')}</section>`)
  if(tab==='Reader')window.renderDesk?.();if(tab!=='Quotes')window.syncLocalUI?.();if(tab==='Library')results();if(tab==='Quotes')quoteList()
 }
 render()
