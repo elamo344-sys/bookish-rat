@@ -133,3 +133,16 @@ header #profileButton[aria-current]{background:var(--tint);box-shadow:inset 0 0 
 .profileSettings .menu{width:100%;border-block:1px solid var(--rule);padding:14px 0}
 @media(min-width:900px){header #profileButton{padding-inline:10px}}
 @media(max-width:500px){header #add{min-width:40px}}
+
+/* Netlify adds a fixed 64px badge frame on hosted pages. */
+body:has(#nl-badge-frame){--badge-space:64px}
+body:has(#nl-badge-frame) #readFoot{padding-bottom:max(var(--badge-space),env(safe-area-inset-bottom))}
+@media(max-width:899px){
+ body:has(#nl-badge-frame) nav{padding-bottom:calc(11px + max(var(--badge-space),env(safe-area-inset-bottom)))}
+ body:has(#nl-badge-frame) main{padding-bottom:calc(105px + max(var(--badge-space),env(safe-area-inset-bottom)))}
+ body:has(#nl-badge-frame) #toast{bottom:calc(88px + max(var(--badge-space),env(safe-area-inset-bottom)))}
+ html:has(#nl-badge-frame){scroll-padding-bottom:calc(80px + max(64px,env(safe-area-inset-bottom)))}
+}
+@media(min-width:900px){
+ body:has(#nl-badge-frame) main{padding-bottom:84px}
+}
