@@ -202,6 +202,7 @@ function render(){
  nav.innerHTML=buttons.map((n,i)=>i===8||i===5?'':i===2?centralNav():`<button class="${i===9?'more':i===3?'desktopFriends':i===4?'shelfNav':i>4?'extra':''} ${tab===n||i===9&&(['Journal','Statistics'].includes(tab))?'active':''}" ${tab===n?'aria-current="page"':''} onclick="${i===9?'more()':`go('${n}')`}">${ico(i)}${n}</button>`).join('');
  m.innerHTML=({Reader:()=>'<div id="readingDesk"></div>',Home:home,Library:library,Bookshelves:browseShelves,Journal:journal,Statistics:stats,Friends:()=>'',Profile:()=>''})[tab]();
  if(['Profile','Friends'].includes(tab))showAccount();
+ if(tab==='Profile'&&user)showPublisher(m)
  if(tab==='Profile')m.insertAdjacentHTML('afterbegin',`<section class="profileSettings"><h1>Profile</h1>${row(11,'Appearance','appearance()')}</section>`)
  if(tab==='Reader')window.renderDesk?.();if(tab!=='Journal')window.syncLocalUI?.();if(tab==='Library'){if(openSearch)m.querySelector('.libraryAdd').replaceWith(openSearch);results()};if(tab==='Journal')journalResults()
 }
@@ -418,4 +419,85 @@ async function getEdition(item,btn,preview){
   details(entry.id)
  }catch{notice(editionText('Could not open this edition. Try again.','No se ha podido abrir esta edición. Inténtalo de nuevo.'))}
  finally{editionBusy=false;btn.disabled=false;btn.textContent=old}
+}
+async function showPublisher(main){
+ const owner=user.id
+ try{
+  const {data:access}=await client.functions.invoke('catalogue-upload',{body:{check:true}})
+  const panel=main.querySelector('.profileSettings')
+  if(!access?.admin||owner!==user?.id||!panel||panel.querySelector('.publisher'))return
+  const holder=document.createElement('div')
+  holder.className='publisher'
+  holder.innerHTML=row(10,editionText('Upload to catalogue','Subir al catálogo'),'')
+  holder.firstChild.onclick=()=>publisherForm(access.ready)
+  panel.append(holder)
+ }catch{}
+}
+function publisherForm(ready){
+ const t=editionText
+ modal(t('Catalogue upload','Subir al catálogo'),`
+ <form id="publishEdition" style="display:grid;gap:14px;min-width:0">
+ <label style="padding:18px;border:1px dashed var(--rule);border-radius:12px;min-width:0">
+ <strong>${t('Choose an ebook','Elige un libro electrónico')}</strong>
+ <p class="fine">EPUB · PDF · ${t('Up to 12 MB','Hasta 12 MB')}</p>
+ <input style="width:100%;min-width:0" type="file" name="file" accept=".epub,.pdf" required></label>
+ <div role="status" class="fine" id="fileCheck"></div>
+ <label>${t('Title','Título')}<input name="title" maxlength="250" required></label>
+ <label>${t('Author','Autoría')}<input name="author" maxlength="250" required></label>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+ <label>${t('Language','Idioma')}<select name="language"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="pt">Português</option><option value="it">Italiano</option><option value="de">Deutsch</option></select></label>
+ <label>${t('Pages','Páginas')}<input name="pages" type="number" min="1" max="100000" placeholder="${t('Optional','Opcional')}"></label></div>
+ <label>ISBN<input name="isbn" maxlength="20" placeholder="${t('Optional','Opcional')}"></label>
+ <label style="display:flex;align-items:center;gap:10px"><input style="width:18px;height:18px;flex:none" name="rights" type="checkbox" value="yes" required>${t('I have permission to share this edition with all registered readers.','Tengo permiso para compartir esta edición con todos los usuarios registrados.')}</label>
+ <div role="status" id="publishState">${ready?'':t('Publishing is paused until the upload key is connected.','Falta configurar la clave de subida para poder publicar.')}</div>
+ <button class="action" disabled>${t('Publish to catalogue','Publicar en el catálogo')}</button></form>`)
+ const form=d.querySelector('#publishEdition'),fields=form.elements,button=form.querySelector('button'),state=form.querySelector('#publishState'),info=form.querySelector('#fileCheck')
+ let valid=null,busy=false
+ const update=()=>button.disabled=busy||!ready||!valid||!fields.rights.checked
+ fields.rights.onchange=update
+ fields.file.onchange=async()=>{
+  valid=null;update()
+  const file=fields.file.files[0]
+  for(const name of ['title','author','pages','isbn'])fields[name].value=''
+  fields.rights.checked=false
+  if(!file){info.textContent='';return}
+  info.textContent=t('Checking file…','Comprobando archivo…')
+  try{
+   if(!file.size||file.size>12*1024*1024)throw Error()
+   let meta={}
+   if(/\.epub$/i.test(file.name))meta=await parseEPUB(file)
+   else if(/\.pdf$/i.test(file.name)){
+    const pdf=await loadPDF({file})
+    try{meta.pages=pdf.numPages;const m=(await pdf.getMetadata()).info;meta.title=m.Title;meta.author=m.Author}finally{await pdf.destroy()}
+   }else throw Error()
+   if(fields.file.files[0]!==file)return
+   fields.title.value=meta.title||file.name.replace(/\.[^.]+$/,'')
+   fields.author.value=meta.author||''
+   fields.pages.value=meta.pages||''
+   fields.isbn.value=meta.isbn||''
+   fields.language.value=language==='es'?'es':'en'
+   if(meta.language&&[...fields.language.options].some(o=>o.value===meta.language))fields.language.value=meta.language
+   valid=file
+   info.textContent=t('File checked. Review the details below.','Archivo comprobado. Revisa los datos antes de publicar.')
+  }catch{if(fields.file.files[0]===file)info.textContent=t('Choose a readable EPUB or PDF up to 12 MB.','Elige un EPUB o PDF válido de hasta 12 MB.')}
+  update()
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(busy||!ready||!valid||valid!==fields.file.files[0]||!fields.rights.checked)return
+  const body=new FormData(form)
+  busy=true;update();fields.file.disabled=true
+  state.textContent=t('Publishing…','Publicando…')
+  try{
+   const result=await client.functions.invoke('catalogue-upload',{body})
+   if(result.error||!result.data?.id){
+    const status=result.error?.context?.status
+    state.textContent=status===409?t('Already in the catalogue.','Esta edición ya está en el catálogo.'):status===400?t('Check the title, author, ISBN and page count.','Revisa el título, la autoría, el ISBN y las páginas.'):t('Could not publish. Check the file and upload permissions.','No se ha podido publicar. Revisa el archivo y los permisos de subida.')
+    return
+   }
+   valid=null;form.reset();info.textContent=''
+   state.textContent=t('Published: ','Publicado: ')+result.data.title
+  }catch{state.textContent=t('Connection failed. Check the catalogue before retrying.','Error de conexión. Comprueba el catálogo antes de volver a intentarlo.')}
+  finally{busy=false;fields.file.disabled=false;update()}
+ }
 }
