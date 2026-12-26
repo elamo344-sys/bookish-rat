@@ -109,7 +109,7 @@ async function parseEPUB(file){
  const isbn=[...pkg.getElementsByTagNameNS('*','identifier')].map(e=>e.textContent.replace(/^urn:isbn:/i,'').replace(/[- ]/g,'')).find(s=>/^(?:97[89]\d{10}|\d{9}[0-9X])$/i.test(s))||''
  const declaredPages=[...pkg.querySelectorAll('metadata meta')].find(meta=>/(?:^|:)numberOfPages$/i.test(meta.getAttribute('property')||meta.getAttribute('name')||''))
  const pages=validPageCount(declaredPages?.getAttribute('content')||declaredPages?.textContent)
- return {title,author,chapters,genre,isbn,pages}
+ return {title,author,chapters,genre,isbn,pages,language:pkg.getElementsByTagNameNS('*','language')[0]?.textContent?.trim().toLowerCase().split('-')[0]}
 }
 
 
