@@ -430,6 +430,8 @@ async function showPublisher(main){
   holder.className='publisher'
   holder.innerHTML=row(10,editionText('Upload to catalogue','Subir al catálogo'),'')
   holder.firstChild.onclick=()=>publisherForm(access.ready)
+  holder.insertAdjacentHTML('beforeend',row(1,editionText('Bulk upload','Subir varios libros'),''))
+  holder.lastElementChild.onclick=()=>bulkPublisher(access.ready)
   panel.append(holder)
  }catch{}
 }
@@ -500,4 +502,144 @@ function publisherForm(ready){
   }catch{state.textContent=t('Connection failed. Check the catalogue before retrying.','Error de conexión. Comprueba el catálogo antes de volver a intentarlo.')}
   finally{busy=false;fields.file.disabled=false;update()}
  }
+}
+function bulkPublisher(ready){
+ const t=editionText,owner=user.id
+ modal(t('Bulk upload','Subir varios libros'),`
+ <section id="batch">
+ <style>
+ #batch{display:grid;gap:14px;min-width:0}
+ #batch>*{min-width:0}
+ #batch .pick{padding:16px;border:1px dashed var(--rule);border-radius:12px}
+ #batch input,#batch select{width:100%;min-width:0}
+ #batch details{border-top:1px solid var(--rule);padding:12px 0}
+ #batch summary{cursor:pointer;overflow-wrap:anywhere;line-height:1.45}
+ #batch summary strong{font-size:17px}
+ #batch .editFields{display:grid;gap:10px;padding:12px 0}
+ #batch .pair{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #batch .rights{display:flex;align-items:center;gap:10px}
+ #batch input[type=checkbox]{width:19px;height:19px;flex:none}
+ #batch [hidden]{display:none!important}
+ #batch progress{width:100%;accent-color:currentColor;height:7px}
+ #batch .note{font-size:14px;margin:6px 0;overflow-wrap:anywhere}
+ #batch button:disabled{opacity:.55}
+ </style>
+ <label class="pick">${t('Choose up to 50 books','Elige hasta 50 libros')}
+ <p class="fine">${t('EPUB or PDF · 12 MB per file','EPUB o PDF · 12 MB por archivo')}</p>
+ <input type="file" accept=".epub,.pdf" multiple></label>
+ <div role="status"></div><progress hidden></progress>
+ <div class="queue"></div>
+ <label class="rights"><input type="checkbox">${t('I have permission to share all selected editions with registered readers.','Tengo permiso para compartir todas las ediciones seleccionadas con los usuarios registrados.')}</label>
+ <button class="action" disabled></button>
+ <button class="link stop" hidden>${t('Pause after this book','Pausar después de este libro')}</button>
+ <div class="fine">${ready?t('Review each title before publishing. Keep this window open during uploads.','Revisa los datos antes de publicar. Mantén esta ventana abierta durante la subida.'):t('Upload credentials missing.','Faltan las credenciales de subida.')}</div>
+ </section>`)
+ const root=d.querySelector('#batch'),get=s=>root.querySelector(s)
+ const pick=get('[type=file]'),rights=get('[type=checkbox]'),queue=get('.queue'),state=get('[role=status]'),bar=get('progress'),send=get('.action'),stop=get('.stop')
+ let rows=[],busy=false,pause=false
+ const labels={checking:t('Checking…','Comprobando…'),invalid:t('Unreadable or over 12 MB','Archivo no válido o de más de 12 MB'),ready:t('Ready','Listo'),review:t('Review details','Revisar datos'),duplicate:t('Already in catalogue','Ya está en el catálogo'),repeat:t('Repeated in this batch','Repetido en este lote'),sent:t('Published','Publicado'),failed:t('Failed · retry','Error · reintentar'),sending:t('Publishing…','Publicando…')}
+ const eligible=r=>['ready','failed'].includes(r.status)
+ function mark(r,status){
+  r.status=status
+  r.note.textContent=labels[status]
+  r.name.textContent=r.form.elements.title.value.trim()||r.file.name
+ }
+ function update(){
+  const count=s=>rows.filter(r=>s.includes(r.status)).length
+  const n=rows.filter(eligible).length,review=count(['review'])
+  state.textContent=rows.length?[
+   n+' '+t('ready to upload','para subir'),count(['sent'])+' '+t('published','publicados'),
+   count(['duplicate','repeat'])+' '+t('duplicates','duplicados'),
+   count(['invalid','failed','review'])+' '+t('need attention','por revisar')
+  ].join(' · '):t('Select files to begin.','Selecciona archivos para empezar.')
+  send.textContent=busy?t('Working…','Procesando…'):t('Publish selected','Publicar selección')+' ('+n+')'
+  send.disabled=busy||!ready||!n||!rights.checked||review>0
+  pick.disabled=rights.disabled=busy
+  queue.querySelectorAll('fieldset').forEach(el=>el.disabled=busy)
+ }
+ function add(file){
+  const card=document.createElement('details')
+  card.innerHTML=`<summary><strong translate="no"></strong><div class="note"></div></summary>
+   <div class="fine" style="overflow-wrap:anywhere" translate="no"></div>
+   <form><fieldset style="border:0;padding:0;margin:0;min-width:0">
+   <div class="editFields">
+   <label>${t('Title','Título')}<input name="title" maxlength="250" required></label>
+   <label>${t('Author','Autoría')}<input name="author" maxlength="250" required></label>
+   <div class="pair"><label>${t('Language code','Código de idioma')}<input name="language" required pattern="[a-zA-Z]{2,3}" placeholder="en / es"></label>
+   <label>${t('Pages','Páginas')}<input type="number" name="pages" min="1" max="100000"></label></div>
+   <label>ISBN<input name="isbn" maxlength="20"></label></div>
+   <button type="button" class="link">${t('Remove from batch','Quitar del lote')}</button>
+   </fieldset></form>`
+  const form=card.querySelector('form'),fields=form.elements
+  const r={file,card,form,note:card.querySelector('.note'),name:card.querySelector('strong')}
+  card.querySelector('.fine').textContent=file.name+' · '+Math.ceil(file.size/1024)+' KB'
+  form.onsubmit=e=>e.preventDefault()
+  r.check=()=>{
+   const isbn=fields.isbn.value.replace(/[- ]/g,'')
+   const valid=form.checkValidity()&&fields.title.value.trim()&&fields.author.value.trim()&&(!isbn||/^(?:[0-9]{9}[0-9X]|[0-9]{13})$/.test(isbn))
+   mark(r,valid?'ready':'review')
+  }
+  form.oninput=()=>{r.check();rights.checked=false;update()}
+  card.querySelector('button').onclick=()=>{if(!busy){card.remove();rows=rows.filter(x=>x!==r);update()}}
+  mark(r,'checking');queue.append(card);rows.push(r)
+  return r
+ }
+ async function inspect(r,seen){
+  const file=r.file,f=r.form.elements
+  try{
+   if(!file.size||file.size>12*1024*1024)throw Error()
+   const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+   const key=Array.from(new Uint8Array(hash)).join('.')
+   if(seen.has(key)){mark(r,'repeat');r.form.querySelector('.editFields').remove();return}
+   let meta={}
+   if(/\.epub$/i.test(file.name))meta=await parseEPUB(file)
+   else if(/\.pdf$/i.test(file.name)){
+    const pdf=await loadPDF({file})
+    try{const info=(await pdf.getMetadata()).info;meta={title:info.Title,author:info.Author,pages:pdf.numPages}}finally{await pdf.destroy()}
+   }else throw Error()
+   f.title.value=meta.title||file.name.replace(/\.[^.]+$/,'')
+   f.author.value=meta.author||''
+   f.pages.value=meta.pages||''
+   f.isbn.value=meta.isbn||''
+   f.language.value=meta.language||language
+   r.hash=key;seen.add(key);r.check()
+  }catch{mark(r,'invalid');r.form.querySelector('.editFields').remove()}
+ }
+ async function processBatch(list,fn,upload){
+  busy=true;pause=false;bar.hidden=false;bar.max=list.length;bar.value=0;stop.hidden=!upload;stop.disabled=false;update()
+  try{
+   for(const r of list){
+    if(pause||!root.isConnected||!d.open||owner!==user?.id)break
+    await fn(r);bar.value++;update()
+   }
+  }finally{busy=false;stop.hidden=true;update()}
+ }
+ pick.onchange=async()=>{
+  const files=Array.from(pick.files);pick.value=''
+  if(!files.length)return
+  if(rows.length+files.length>50){state.textContent=t('Choose fewer files. Maximum 50 per batch.','Elige menos archivos. Máximo 50 por lote.');return}
+  rights.checked=false
+  const pending=files.map(add),seen=new Set(rows.map(r=>r.hash).filter(Boolean))
+  await processBatch(pending,r=>inspect(r,seen),false)
+ }
+ rights.onchange=update
+ stop.onclick=()=>{pause=true;stop.disabled=true}
+ send.onclick=async()=>{
+  if(send.disabled||busy)return
+  await processBatch(rows.filter(eligible),async r=>{
+   mark(r,'sending')
+   const body=new FormData()
+   for(const name of ['title','author','pages','isbn','language'])body.set(name,r.form.elements[name].value)
+   body.set('file',r.file);body.set('rights','yes')
+   try{
+    const {data,error}=await client.functions.invoke('catalogue-upload',{body})
+    if(!error&&data?.id)mark(r,'sent')
+    else if(error?.context?.status===409)mark(r,'duplicate')
+    else{mark(r,'failed');if([401,403,429,502,503].includes(error?.context?.status))pause=true}
+   }catch{mark(r,'failed');pause=true}
+   if(['duplicate','sent'].includes(r.status))r.form.querySelector('.editFields').remove()
+  },true)
+  if(d.open&&root.isConnected)d.scrollTop=0
+ }
+ update()
 }
