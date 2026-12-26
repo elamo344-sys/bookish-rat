@@ -81,7 +81,7 @@ function emptyLibrary(){
 }
 function home(){
  if(!books.length)return '<h1>Reading <i>room</i></h1>'+emptyLibrary()
- let reading=books.filter(b=>b.status==='Reading'),next=books.filter(b=>b.status==='Want to read'),q=books.find(b=>b.quotes);
+ let reading=books.filter(b=>b.status==='Reading'),next=books.filter(b=>b.status==='Want to read').sort((a,b)=>(b.downloadedAt||0)-(a.downloadedAt||0)),q=books.find(b=>b.quotes);
  return `<div class="mast"><div><small>${new Date().toLocaleDateString(language==='es'?'es-ES':'en-GB',{weekday:'long',day:'numeric',month:'short'})}</small><h1>Reading <i>room</i></h1></div></div><div class="home"><div>${reading.map(b=>`<div class="reading"><button aria-label="Open ${esc(b.title)}" onclick="details('${b.id}')">${cover(b)}</button><div><small>Now reading</small><button class="display" onclick="details('${b.id}')">${esc(b.title)}</button><div class="by">${esc(b.author)}</div><div class="line nums">Page ${+b.progress||0} ${+b.pages?'of '+Number(b.pages):''}<span>${+b.pages?Math.round(100*b.progress/b.pages)+'%':''}</span></div>${meter(b.progress,b.pages)}<button class="action" onclick="quick('${b.id}')">Update progress</button></div></div>`).join('')||row(1,'Choose your next read',"go('Library')")}</div>
  <section class="section"><div class="line"><h2>Up next</h2><button class="link" onclick="go('Library')">View library</button></div>${next.length?grid(next.slice(0,3)):row(2,'Find a book',"addBook()")}</section>
  ${q?`<section class="quote"><small>From your margins</small><blockquote>“${esc(q.quotes.split('\\n')[0])}”</blockquote><button class="link" onclick="go('Quotes')">${esc(q.title)} · ${esc(q.author)}</button></section>`:''}</div>`
@@ -92,7 +92,7 @@ const statuses=['Want to read','Reading','Read','Abandoned'];
 function choices(arr,v){return arr.map(t=>`<option value="${esc(t)}" ${t===v?'selected':''}>${esc(t)}</option>`).join('')}
 function library(){return `<div class="line"><h1>My <i>library</i></h1><span class="fine">${books.length} books</span></div><details class="libraryAdd"><summary>${ico(10)}<span>Add book</span></summary>
 <form class="findBook" onsubmit="search(event)"><input id="query" type="search" required aria-label="Search Open Library" placeholder="Title, author or ISBN" enterkeyhint="search"><button class="action" aria-label="Search Open Library">${ico(2)}</button></form>
-<button class="link manual" onclick="edit()">Add manually</button><div id="found"></div></details>
+<button class="link manual" onclick="edit()">Add manually</button><div id="editionResults" aria-live="polite"></div><div id="found"></div></details>
 <button class="menu readerLink" onclick="go('Reader')">${ico(1)}<span>Reader &amp; downloads</span>${ico(13)}</button><div class="libraryTools"><input type="search" aria-label="Search library" placeholder="Search title, author or genre" value="${esc(query)}" oninput="query=this.value;results()"><div class="bar"><select aria-label="Reading status" onchange="statusFilter=this.selectedIndex?this.value:'';results()">${choices(['All books',...statuses],statusFilter)}</select><select aria-label="Sort library" onchange="sort=this.value;results()">${choices(['Recent','Title','Author','Rating'],sort)}</select><button class="icon" aria-label="${list?'Grid':'List'} view" onclick="list=!list;render()">${ico(list?15:5)}</button></div></div><div id="results"></div>`}
 function results(){
  if(!books.length){$('#results').innerHTML=emptyLibrary();return}
@@ -252,7 +252,7 @@ let searchRequest;
 async function search(e){
  e.preventDefault();
  const q=$('#query').value.trim(),out=$('#found');if(!q)return;d.scrollTop=0;$('#query').blur();
- searchRequest?.abort();const req=searchRequest=new AbortController();
+ findEditions(q);searchRequest?.abort();const req=searchRequest=new AbortController();
  out.innerHTML='<p role="status">Searching Open Library…</p>';
  const timeout=setTimeout(()=>req.abort(),12000);
  try{
@@ -335,4 +335,87 @@ function shelfView(field){if(field==='series')return seriesGroups()
  const missing=books.filter(book=>!book.genre?.trim())
  if(isGenre&&missing.length)sections.push(`<section class="section"><h2>No genre assigned</h2>${grid(missing)}</section>`)
  return action+(sections.join('')||(isGenre?'<p>Add a genre from a book’s details.</p>':'<p>Your custom shelves will appear here.</p>'))
+}
+const editionText=(en,es)=>language==='es'?es:en
+let editionBusy=false
+async function findEditions(term){
+ const box=$('#editionResults')
+ if(!box||!user)return
+ const body=document.createElement('section')
+ box.replaceChildren(body)
+ body.textContent=editionText('Searching catalogue…','Buscando en el catálogo…')
+ try{
+  const rows=check(await client.rpc('search_catalogue',{term}))
+  body.replaceChildren()
+  if(!rows.length)return
+  const label=document.createElement('h2')
+  label.textContent=editionText('Available to download','Disponibles para descargar')
+  body.append(label)
+  for(const item of rows){
+   const el=document.createElement('article')
+   el.style.cssText='padding:14px 0;border-bottom:1px solid var(--rule)'
+   el.innerHTML='<strong translate="no">'+esc(item.title)+'</strong><div class="by" translate="no">'+esc(item.author)+'</div><p class="fine">'+esc(item.language_code.toUpperCase())+' · '+esc(item.format.toUpperCase())+' · '+Math.ceil(item.size_bytes/1024)+' KB</p>'
+   const own=books.find(b=>b.editionId===item.id)
+   const btn=document.createElement('button')
+   btn.className='action'
+   btn.textContent=own?.files?.some(f=>f.id===item.id)?editionText('Read','Leer'):own?editionText('Download again','Volver a descargar'):editionText('Download & add','Descargar y añadir')
+   btn.onclick=()=>getEdition(item,btn,false)
+   el.append(btn)
+   if(item.format==='epub'){
+    const sample=document.createElement('button')
+    sample.className='link'
+    sample.style.marginLeft='12px'
+    sample.textContent=editionText('Preview','Vista previa')
+    sample.onclick=()=>getEdition(item,sample,true)
+    el.append(sample)
+   }
+   body.append(el)
+  }
+ }catch{body.textContent=editionText('Catalogue unavailable. Try again.','El catálogo no está disponible. Vuelve a intentarlo.')}
+}
+async function getEdition(item,btn,preview){
+ if(editionBusy||!user)return
+ const owner=user.id,old=btn.textContent,id=item.id,kind=item.format
+ editionBusy=true
+ btn.disabled=true
+ btn.textContent=editionText('Opening…','Abriendo…')
+ let created=false
+ try{
+  let local=await disk('get',id)
+  if(!local){
+   const signed=check(await client.functions.invoke('catalogue-download',{body:{id}}))
+   const response=await fetch(signed.url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(120000)})
+   if(!response.ok)throw Error()
+   const file=new File([await response.blob()],id+'.'+kind)
+   if(file.size!==item.size_bytes)throw Error()
+   local={id,kind,file,title:item.title,author:item.author,isbn:item.isbn||'',pages:item.pages||'',added:Date.now()}
+  }
+  if(kind==='epub'){
+   const parsed=await parseEPUB(local.file)
+   if(preview){
+    if(!btn.isConnected)return
+    const p=document.createElement('p')
+    p.textContent=parsed.chapters[0].paras.join(' ').slice(0,420)+'…'
+    btn.replaceWith(p)
+    return
+   }
+  }else{
+   const pdf=await loadPDF(local)
+   local.pages=pdf.numPages
+   await pdf.destroy()
+  }
+  if(user?.id!==owner||!btn.isConnected)return
+  const own=books.find(b=>b.editionId===id)||books.find(b=>!b.editionId&&(item.isbn&&b.isbn?String(b.isbn).replace(/[- ]/g,'')===item.isbn.replace(/[- ]/g,''):sameBook(b,item)))
+  if(own?.files?.some(f=>f.id===id)&&await disk('get',id))return openLocal(id)
+  if(!await disk('get',id)){await disk('put',local);created=true}
+  const entry=own?{...own}:{id:crypto.randomUUID(),title:item.title,author:item.author,status:'Want to read',rating:0,progress:0,quotes:'',review:''}
+  entry.editionId=id;entry.downloadedAt=Date.now()
+  entry.pages ||= local.pages
+  entry.isbn ||= local.isbn
+  entry.files=[...(entry.files||[]).filter(f=>f.id!==id),{id,kind}]
+  if(user?.id!==owner||!await save(entry)){if(created)await disk('delete',id);return}
+  render()
+  details(entry.id)
+ }catch{notice(editionText('Could not open this edition. Try again.','No se ha podido abrir esta edición. Inténtalo de nuevo.'))}
+ finally{editionBusy=false;btn.disabled=false;btn.textContent=old}
 }
