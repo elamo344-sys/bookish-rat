@@ -503,6 +503,7 @@ function publisherForm(ready){
   finally{busy=false;fields.file.disabled=false;update()}
  }
 }
+let batchFlight=Promise.resolve()
 function bulkPublisher(ready){
  const t=editionText,owner=user.id
  modal(t('Bulk upload','Subir varios libros'),`
@@ -527,16 +528,71 @@ function bulkPublisher(ready){
  <label class="pick">${t('Choose up to 50 books','Elige hasta 50 libros')}
  <p class="fine">${t('EPUB or PDF · 12 MB per file','EPUB o PDF · 12 MB por archivo')}</p>
  <input type="file" accept=".epub,.pdf" multiple></label>
- <div role="status"></div><progress hidden></progress>
+ <div role="status"></div><div class="draft fine" aria-live="polite"></div><progress hidden></progress>
  <div class="queue"></div>
  <label class="rights"><input type="checkbox">${t('I have permission to share all selected editions with registered readers.','Tengo permiso para compartir todas las ediciones seleccionadas con los usuarios registrados.')}</label>
  <button class="action" disabled></button>
  <button class="link stop" hidden>${t('Pause after this book','Pausar después de este libro')}</button>
- <div class="fine">${ready?t('Review each title before publishing. Keep this window open during uploads.','Revisa los datos antes de publicar. Mantén esta ventana abierta durante la subida.'):t('Upload credentials missing.','Faltan las credenciales de subida.')}</div>
+ <div class="fine">${ready?t('Closing this panel pauses uploads. Reopen Bulk upload in this browser to continue.','Al cerrar este panel se pausa la subida. Vuelve a abrirlo en este navegador para continuar.'):t('Upload credentials missing.','Faltan las credenciales de subida.')}</div>
  </section>`)
  const root=d.querySelector('#batch'),get=s=>root.querySelector(s)
  const pick=get('[type=file]'),rights=get('[type=checkbox]'),queue=get('.queue'),state=get('[role=status]'),bar=get('progress'),send=get('.action'),stop=get('.stop')
- let rows=[],busy=false,pause=false
+ let rows=[],busy=false,pause=false,resuming=false,db,storageError=false,pendingWrites=0
+ const draft=get('.draft'),names=['title','author','pages','isbn','language']
+ const active=()=>root.isConnected&&d.open&&owner===user?.id
+ const unfinished=r=>!['sent','duplicate','repeat','invalid'].includes(r.status)
+ function draftNote(){
+  draft.textContent=storageError?t('Could not save this batch. Keep this panel open.','No se pudo guardar el lote. Mantén abierto el panel.'):
+   pendingWrites?t('Saving on this device…','Guardando en este dispositivo…'):
+   rows.some(unfinished)?t('Pending files saved in this browser.','Archivos pendientes guardados en este navegador.'):''
+ }
+ function storeRow(r){
+  if(!db||owner!==user?.id)return
+  pendingWrites++;draftNote()
+  const finish=failed=>{pendingWrites--;if(failed)storageError=true;draftNote()}
+  try{
+   const tx=db.transaction('pending','readwrite'),store=tx.objectStore('pending')
+   tx.oncomplete=()=>finish(false)
+   tx.onabort=()=>finish(true)
+   if(!rows.includes(r)||!unfinished(r))store.delete(r.key)
+   else{
+    const values=Object.fromEntries(names.map(k=>[k,r.form.elements[k].value]))
+    store.put({file:r.file,values,status:r.status,hash:r.hash},r.key)
+   }
+  }catch{finish(true)}
+ }
+ async function restoreBatch(){
+  busy=true;update()
+  draft.textContent=t('Checking saved files…','Buscando archivos guardados…')
+  try{
+   await batchFlight
+   db=await new Promise((ok,fail)=>{
+    const req=indexedDB.open('InkUploads:'+owner,1)
+    req.onupgradeneeded=()=>req.result.createObjectStore('pending')
+    req.onsuccess=()=>ok(req.result)
+    req.onerror=()=>fail(req.error)
+   })
+   const list=await new Promise((ok,fail)=>{
+    const store=db.transaction('pending').objectStore('pending')
+    const keys=store.getAllKeys(),vals=store.getAll()
+    store.transaction.oncomplete=()=>ok(vals.result.map((v,i)=>({...v,key:keys.result[i]})))
+    store.transaction.onabort=()=>fail(store.transaction.error)
+   })
+   if(!active()||!list.length)return
+   resuming=true
+   const seen=new Set(),unchecked=[]
+   for(const item of list){
+    const r=add(item.file);r.key=item.key
+    if(item.status==='checking'){unchecked.push(r);continue}
+    r.hash=item.hash;seen.add(r.hash)
+    for(const k of names)r.form.elements[k].value=item.values[k]
+    r.check()
+   }
+   if(unchecked.length)await processBatch(unchecked,r=>inspect(r,seen),false)
+  }catch{storageError=true}
+  finally{busy=false;update();draftNote()}
+ }
+ d.addEventListener('close',()=>{pause=true;batchFlight.finally(()=>db?.close())},{once:true})
  const labels={checking:t('Checking…','Comprobando…'),invalid:t('Unreadable or over 12 MB','Archivo no válido o de más de 12 MB'),ready:t('Ready','Listo'),review:t('Review details','Revisar datos'),duplicate:t('Already in catalogue','Ya está en el catálogo'),repeat:t('Repeated in this batch','Repetido en este lote'),sent:t('Published','Publicado'),failed:t('Failed · retry','Error · reintentar'),sending:t('Publishing…','Publicando…')}
  const eligible=r=>['ready','failed'].includes(r.status)
  function mark(r,status){
@@ -552,7 +608,7 @@ function bulkPublisher(ready){
    count(['duplicate','repeat'])+' '+t('duplicates','duplicados'),
    count(['invalid','failed','review'])+' '+t('need attention','por revisar')
   ].join(' · '):t('Select files to begin.','Selecciona archivos para empezar.')
-  send.textContent=busy?t('Working…','Procesando…'):t('Publish selected','Publicar selección')+' ('+n+')'
+  send.textContent=busy?t('Working…','Procesando…'):(resuming&&n?t('Resume uploads','Reanudar subidas'):t('Publish selected','Publicar selección'))+' ('+n+')'
   send.disabled=busy||!ready||!n||!rights.checked||review>0
   pick.disabled=rights.disabled=busy
   queue.querySelectorAll('fieldset').forEach(el=>el.disabled=busy)
@@ -571,7 +627,7 @@ function bulkPublisher(ready){
    <button type="button" class="link">${t('Remove from batch','Quitar del lote')}</button>
    </fieldset></form>`
   const form=card.querySelector('form'),fields=form.elements
-  const r={file,card,form,note:card.querySelector('.note'),name:card.querySelector('strong')}
+  const r={key:Date.now()+'-'+String(rows.length).padStart(3,'0')+'-'+crypto.randomUUID(),file,card,form,note:card.querySelector('.note'),name:card.querySelector('strong')}
   card.querySelector('.fine').textContent=file.name+' · '+Math.ceil(file.size/1024)+' KB'
   form.onsubmit=e=>e.preventDefault()
   r.check=()=>{
@@ -579,8 +635,8 @@ function bulkPublisher(ready){
    const valid=form.checkValidity()&&fields.title.value.trim()&&fields.author.value.trim()&&(!isbn||/^(?:[0-9]{9}[0-9X]|[0-9]{13})$/.test(isbn))
    mark(r,valid?'ready':'review')
   }
-  form.oninput=()=>{r.check();rights.checked=false;update()}
-  card.querySelector('button').onclick=()=>{if(!busy){card.remove();rows=rows.filter(x=>x!==r);update()}}
+  form.oninput=()=>{r.check();rights.checked=false;storeRow(r);update()}
+  card.querySelector('button').onclick=()=>{if(!busy){card.remove();rows=rows.filter(x=>x!==r);storeRow(r);if(!rows.some(unfinished))resuming=false;update()}}
   mark(r,'checking');queue.append(card);rows.push(r)
   return r
  }
@@ -610,9 +666,9 @@ function bulkPublisher(ready){
   try{
    for(const r of list){
     if(pause||!root.isConnected||!d.open||owner!==user?.id)break
-    await fn(r);bar.value++;update()
+    await fn(r);storeRow(r);bar.value++;update()
    }
-  }finally{busy=false;stop.hidden=true;update()}
+  }finally{busy=false;stop.hidden=true;if(upload)resuming=rows.some(unfinished);update();draftNote()}
  }
  pick.onchange=async()=>{
   const files=Array.from(pick.files);pick.value=''
@@ -620,13 +676,14 @@ function bulkPublisher(ready){
   if(rows.length+files.length>50){state.textContent=t('Choose fewer files. Maximum 50 per batch.','Elige menos archivos. Máximo 50 por lote.');return}
   rights.checked=false
   const pending=files.map(add),seen=new Set(rows.map(r=>r.hash).filter(Boolean))
-  await processBatch(pending,r=>inspect(r,seen),false)
+  for(const r of pending)if(r.file.size<=12*1024*1024)storeRow(r)
+  await (batchFlight=processBatch(pending,r=>inspect(r,seen),false))
  }
  rights.onchange=update
  stop.onclick=()=>{pause=true;stop.disabled=true}
  send.onclick=async()=>{
   if(send.disabled||busy)return
-  await processBatch(rows.filter(eligible),async r=>{
+  await (batchFlight=processBatch(rows.filter(eligible),async r=>{
    mark(r,'sending')
    const body=new FormData()
    for(const name of ['title','author','pages','isbn','language'])body.set(name,r.form.elements[name].value)
@@ -638,8 +695,8 @@ function bulkPublisher(ready){
     else{mark(r,'failed');if([401,403,429,502,503].includes(error?.context?.status))pause=true}
    }catch{mark(r,'failed');pause=true}
    if(['duplicate','sent'].includes(r.status))r.form.querySelector('.editFields').remove()
-  },true)
+  },true))
   if(d.open&&root.isConnected)d.scrollTop=0
  }
- update()
+ restoreBatch()
 }
