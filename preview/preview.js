@@ -48,8 +48,66 @@ function go(name,push=true){
  else if(name==='Bookshelves')shelfMode='shelf'
  if(name==='Quotes'){name='Journal';journalMode='quotes'}
  if(name==='Journal'&&tab!=='Journal')journalMode='quotes';if(name==='Discover'){addBook();return}if(name!=='Reader'&&!buttons.slice(0,9).includes(name))name='Home';if(push&&name!==tab)history.pushState(null,'','#'+name);d.close();tab=name;query='';statusFilter='';onlyStars=false;render();window.scrollTo(0,0)}
-function bookModal(title,body){modal(title,body,true)}
-function modal(title,body,isBook=false){delete d.dataset.sourceLabel;d.innerHTML=`<div class="line modalHead"><h2${isBook?' translate="no"':''}>${esc(title)}</h2><button class="icon" aria-label="Close" onclick="editor.close()">${ico(12)}</button></div>`+body;d.showModal();d.scrollTop=0;d.setAttribute('aria-label',isBook?title:tr(title));d.dataset.mode=d.querySelector('#bookform')?'edit':d.querySelector('.findBook')?'search':'other'}
+let bookDialogBaseline=null, pointerOnBackdrop=false;
+function dialogFormValues(){
+ return JSON.stringify([...d.querySelectorAll('form')].map(form=>[...new FormData(form)]))
+}
+function bookDialogHasChanges(){
+ return bookDialogBaseline!==null&&(dialogFormValues()!==bookDialogBaseline||
+  [...d.querySelectorAll('input')].some(input=>input.validity.badInput))
+}
+function closeEditor(){
+ if(bookDialogBaseline!==null&&loadingCloud)return;
+ if(!bookDialogHasChanges()){d.close();return}
+ const openPrompt=d.querySelector('[data-discard-prompt]');
+ if(openPrompt){openPrompt.querySelector('button').focus();return}
+ const previousFocus=document.activeElement;
+ const prompt=document.createElement('section');
+ prompt.dataset.discardPrompt='';
+ prompt.innerHTML='<p role="status">Discard unsaved changes?</p><div class="row"><button type="button">Keep editing</button><button type="button" class="danger">Discard changes</button></div>';
+ const [keep,discard]=prompt.querySelectorAll('button');
+ keep.onclick=()=>{prompt.remove();previousFocus?.focus()};
+ discard.onclick=()=>d.close();
+ d.querySelector('.modalHead').after(prompt);
+ keep.focus()
+}
+function bookModal(title,body){modal(title,body,true,true)}
+function modal(title,body,isBook=false,dismissOnExit=false){
+ const wasOpen=d.open;
+ delete d.dataset.sourceLabel;
+ d.innerHTML=`<div class="line modalHead"><h2${isBook?' translate="no"':''}>${esc(title)}</h2><button class="icon" aria-label="Close" onclick="closeEditor()">${ico(12)}</button></div>`+body;
+ bookDialogBaseline=dismissOnExit?dialogFormValues():null;
+ pointerOnBackdrop=false;
+ d.showModal();d.scrollTop=0;
+ d.setAttribute('aria-label',isBook?title:tr(title));
+ d.dataset.mode=d.querySelector('#bookform')?'edit':d.querySelector('.findBook')?'search':'other';
+ if(wasOpen&&dismissOnExit)d.querySelector('.modalHead button').focus()
+}
+function isDialogBackdrop(event){
+ if(event.target!==d)return false;
+ const {left,right,top,bottom}=d.getBoundingClientRect();
+ return event.clientX<left||event.clientX>=right||event.clientY<top||event.clientY>=bottom
+}
+d.addEventListener('pointerdown',event=>{pointerOnBackdrop=isDialogBackdrop(event)});
+d.addEventListener('click',event=>{
+ if(bookDialogBaseline!==null&&pointerOnBackdrop&&isDialogBackdrop(event)&&!bookDialogHasChanges()&&!loadingCloud)d.close();
+ pointerOnBackdrop=false;
+});
+d.addEventListener('keydown',event=>{
+ if(bookDialogBaseline===null||event.key!=='Tab'||event.altKey||event.ctrlKey||event.metaKey)return;
+ const stops=[...d.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]')]
+  .filter(element=>element.tabIndex>=0&&!element.matches(':disabled')&&element.getClientRects().length&&getComputedStyle(element).visibility==='visible');
+ const edge=event.shiftKey?stops[0]:stops.at(-1);
+ if(document.activeElement!==edge)return;
+ event.preventDefault();
+ if(!bookDialogHasChanges()&&!loadingCloud)d.close();
+ else (event.shiftKey?stops.at(-1):stops[0])?.focus()
+});
+d.addEventListener('cancel',event=>{
+ if(bookDialogBaseline===null)return;
+ event.preventDefault();
+ closeEditor()
+});
 const row=(i,label,fn)=>`<button class="menu" onclick="${fn}">${ico(i)}<span>${esc(label)}</span>${ico(13)}</button>`;
 function more(){modal('More',[6,7].map(i=>row(i,buttons[i],`go('${buttons[i]}')`)).join(''))}
 function appearance(){
@@ -124,7 +182,7 @@ function seriesGroups(){
 }
 function note(id){
  if(!books.length){addBook();return}
- modal('Save a passage',`<form><label>Book<select name="book" translate="no">${books.map(b=>`<option value="${b.id}" ${id===b.id?'selected':''}>${esc(b.title)}</option>`).join('')}</select></label><label>Quotation<textarea name="passage" required></textarea></label><label>Page (optional)<input name="page" type="number" min="1"></label><button class="action">Save privately</button></form>`);
+ modal('Save a passage',`<form><label>Book<select name="book" translate="no">${books.map(b=>`<option value="${b.id}" ${id===b.id?'selected':''}>${esc(b.title)}</option>`).join('')}</select></label><label>Quotation<textarea name="passage" required></textarea></label><label>Page (optional)<input name="page" type="number" min="1"></label><button class="action">Save privately</button></form>`,false,Boolean(id));
  d.querySelector('form').onsubmit=async e=>{e.preventDefault();const {book,passage,page}=Object.fromEntries(new FormData(e.target));if(!passage.trim())return;const b={...lookup(book)};b.quotes=[b.quotes,passage.trim().replace(/\s+/g,' ')+(page?' — p. '+page:'')].filter(Boolean).join('\n');if(!await save(b))return;d.close();render()}
 }
 function journalItems(){
@@ -234,7 +292,7 @@ function edit(id,seed={}){
  <details ${b.status==='Read'?'open':''}><summary>Rating &amp; review</summary><label>Rating<select name="rating"><option value="">Unrated</option>${Array.from({length:10},(_,i)=>(i+1)/2).map(n=>`<option value="${n}" ${Number(b.rating)===n?'selected':''}>${n} / 5</option>`).join('')}</select></label>${text('review','Review')}</details>
  <details><summary>Private quotes</summary>${text('quotes','One passage per line')}</details>
  <div class="sticky"><div class="danger" role="alert"></div><button type="submit">Save book</button></div>
- </form>`);
+ </form>`,false,Boolean(id));
  const f=$('#bookform'),err=f.querySelector('[role=alert]');
  configurePageLookup(f,b);
  f.onsubmit=async e=>{

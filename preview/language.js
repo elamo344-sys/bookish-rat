@@ -270,6 +270,9 @@ Continue listening|Seguir escuchando
 Searching…|Buscando…
 Reading sessions|Sesiones de lectura
 Continue reading session|Continuar la sesión de lectura
+Discard unsaved changes?|¿Descartar los cambios sin guardar?
+Keep editing|Seguir editando
+Discard changes|Descartar cambios
 Start timer|Iniciar cronómetro
 Pause timer|Pausar cronómetro
 Resume timer|Reanudar cronómetro
