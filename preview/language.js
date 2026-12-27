@@ -60,6 +60,7 @@ Could not update the request. Try again.|No se pudo actualizar la solicitud. Int
 Checking Open Library for cover and series…|Buscando la portada y la serie en Open Library…
 Open Library filled in available details.|Open Library ha rellenado los datos disponibles.
 No exact match found in Open Library.|No se ha encontrado una coincidencia exacta en Open Library.
+Multiple Open Library records matched. You can enter a cover URL.|Hay varias coincidencias en Open Library. Puedes introducir la URL de una portada.
 Open Library details are unavailable.|Los datos de Open Library no están disponibles.
 Open Library has no cover or series to add for this match.|Open Library no tiene portada ni serie que añadir para este libro.
 No matches found. Try the author’s name or ISBN.|Sin resultados. Prueba con el nombre del autor o el ISBN.

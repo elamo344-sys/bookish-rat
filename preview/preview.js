@@ -349,7 +349,7 @@ async function searchAppleBooks(e){
    const own=books.find(existing=>sameBook(existing,book));
    const result=document.createElement('button');
    result.type='button';result.className='entry';
-   const work=libraryWorks.then(works=>works===null?undefined:works.get(book)||null);
+   const work=libraryWorks.then(works=>works===null?undefined:works.get(book)??null);
    const renderResult=metadata=>{
     result.innerHTML=cover({...book,cover:metadata.cover})+`<span><span class="display" style="font-size:20px">${esc(book.title)}</span><br><span class="fine" translate="no">${esc([book.author,book.genre||metadata.genre,year].filter(Boolean).join(' · '))}</span></span><small>${own?'In library':'Add'}</small>`;
    };
@@ -394,7 +394,7 @@ async function findAppleBookMatches(candidates,isbn,signal){
   `(title:${phrase(matchTitle(book.title))} AND author:${phrase(matchAuthor(book.author))})`);
  if(!parts.length)return new Map();
  const query=isbn?'isbn:'+isbn:[...new Set(parts)].join(' OR ');
- const params=new URLSearchParams({q:query,fields:'key,title,author_name,cover_i,subject',limit:'36'});
+ const params=new URLSearchParams({q:query,fields:'key,title,author_name,cover_i,edition_count,subject',limit:'36'});
  const {docs}=await openLibraryJson('/search.json?'+params,signal);
  const matches=new Map();
  for(const book of candidates){
@@ -402,9 +402,19 @@ async function findAppleBookMatches(candidates,isbn,signal){
   const title=metadataWords(matchTitle(book.title));
   const matching=docs.filter(work=>author&&/^\/works\/OL\d+W$/.test(work.key)&&metadataWords(work.title)===title&&
    work.author_name?.some(name=>metadataWords(name)===author));
-  if(matching.length===1)matches.set(book,matching[0]);
+  if(matching.length)matches.set(book,selectOpenLibraryWork(matching,isbn));
  }
  return matches
+}
+
+function selectOpenLibraryWork(matches,isbn){
+ if(matches.length===1)return matches[0];
+ if(isbn)return false;
+ const editions=work=>Number.isSafeInteger(work.edition_count)&&work.edition_count>0?work.edition_count:1;
+ const total=matches.reduce((count,work)=>count+editions(work),0);
+ // Open Library can split one work across duplicate records. Use a cover only when
+ // one exact title/author match has at least three times the edition evidence of the rest.
+ return matches.find(work=>Number.isSafeInteger(work.cover_i)&&work.cover_i>0&&editions(work)>=3*(total-editions(work)))??false
 }
 
 function openLibraryBookDetails(work){
@@ -461,6 +471,10 @@ async function fillAppleBook(form,book,workPromise,isbn){
  try{
   const work=await workPromise;
   if(!stillMatching()){state.remove();return}
+  if(work===false){
+   state.textContent='Multiple Open Library records matched. You can enter a cover URL.';
+   return
+  }
   if(!work){
    state.textContent=work===undefined?'Open Library details are unavailable.':'No exact match found in Open Library.';
    return
