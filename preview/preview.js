@@ -155,8 +155,8 @@ function home(){
 const statuses=['Want to read','Reading','Read','Abandoned'];
 function choices(arr,v){return arr.map(t=>`<option value="${esc(t)}" ${t===v?'selected':''}>${esc(t)}</option>`).join('')}
 function library(){return `<div class="line"><h1>My <i>library</i></h1><span class="fine">${books.length} books</span></div><details class="libraryAdd"><summary>${ico(10)}<span>Add book</span></summary>
-<form class="findBook" onsubmit="search(event)"><input id="query" type="search" required aria-label="Search Open Library" placeholder="Title, author or ISBN" enterkeyhint="search"><button class="action" aria-label="Search Open Library">${ico(2)}</button></form>
-<button class="link manual" onclick="edit()">Add manually</button><div id="editionResults" aria-live="polite"></div><div id="found"></div></details>
+<form class="findBook" onsubmit="searchAppleBooks(event)"><input id="query" type="search" required aria-label="Search Apple Books" placeholder="Title, author or ISBN" enterkeyhint="search"><button class="action" aria-label="Search Apple Books">${ico(2)}</button></form>
+<div class="row"><button class="link manual" onclick="edit()">Add manually</button>${user?'<button class="link manual" onclick="openCatalogueBookRequest()">Request a book</button>':''}</div><div id="editionResults" aria-live="polite"></div><div id="found"></div></details>
 <button class="menu readerLink" onclick="go('Reader')">${ico(1)}<span>Reader &amp; downloads</span>${ico(13)}</button><div class="libraryTools"><input type="search" aria-label="Search library" placeholder="Search title, author or genre" value="${esc(query)}" oninput="query=this.value;results()"><div class="bar"><select aria-label="Reading status" onchange="statusFilter=this.selectedIndex?this.value:'';results()">${choices(['All books',...statuses],statusFilter)}</select><select aria-label="Sort library" onchange="sort=this.value;results()">${choices(['Recent','Title','Author','Rating'],sort)}</select><button class="icon" aria-label="${list?'Grid':'List'} view" onclick="list=!list;render()">${ico(list?15:5)}</button></div></div><div id="results"></div>`}
 function results(){
  if(!books.length){$('#results').innerHTML=emptyLibrary();return}
@@ -268,6 +268,7 @@ function render(){
  if(['Profile','Friends'].includes(tab))showAccount();
  if(tab==='Profile'&&user)showPublisher(m)
  if(tab==='Profile')m.insertAdjacentHTML('afterbegin',`<section class="profileSettings"><h1>Profile</h1>${row(11,'Appearance','appearance()')}</section>`)
+ if(tab==='Profile'&&user)void showBookRequestAdmin(m.querySelector('.profileSettings'))
  if(tab==='Reader')window.renderDesk?.();if(tab!=='Journal')window.syncLocalUI?.();if(tab==='Library'){if(openSearch)m.querySelector('.libraryAdd').replaceWith(openSearch);results()};if(tab==='Journal')journalResults()
 }
 render()
@@ -306,6 +307,7 @@ function edit(id,seed={}){
   }
   delete v.duplicate;if(!await save({...b,...v,id:id||crypto.randomUUID()}))return;if(!id&&m.querySelector('.libraryAdd')){m.querySelector('.libraryAdd').open=false;query='';statusFilter=''}d.close();render()
  };
+ return f;
  }
 function confirmDelete(id){
  const b=lookup(id);if(!b)return;
@@ -314,27 +316,168 @@ function confirmDelete(id){
   $('#confirmRemove').onclick=async()=>{if(!await save(null,id))return;d.close();render()}
 }
 let searchRequest;
-async function search(e){
+async function searchAppleBooks(e){
  e.preventDefault();
- const q=$('#query').value.trim(),out=$('#found');if(!q)return;d.scrollTop=0;$('#query').blur();
- findEditions(q);searchRequest?.abort();const req=searchRequest=new AbortController();
- out.innerHTML='<p role="status">Searching Open Library…</p>';
+ const field=e.currentTarget.querySelector('input'),out=$('#found'),term=field.value.trim();
+ if(!term)return;
+ field.blur();
+ void findEditions(term);
+ searchRequest?.abort();
+ const req=searchRequest=new AbortController();
+ const compact=term.replace(/[-\s]/g,'').toUpperCase();
+ const isbn=/^(?:\d{9}[\dX]|97[89]\d{10})$/.test(compact)?compact:'';
+ const params=new URLSearchParams({term:isbn||term,entity:'ebook',country:language==='es'?'ES':'US',limit:'12'});
+ out.innerHTML='<p role="status">Searching Apple Books…</p>';
  const timeout=setTimeout(()=>req.abort(),12000);
  try{
- const r=await fetch('https://openlibrary.org/search.json?limit=12&fields=title,author_name,cover_i,number_of_pages_median&q='+encodeURIComponent(q),{signal:req.signal});
- if(!r.ok)throw Error();
- const matches=(await r.json()).docs.map(x=>({title:x.title,author:x.author_name?.join(', ')||'',cover:+x.cover_i?'https://covers.openlibrary.org/b/id/'+Number(x.cover_i)+'-M.jpg':'',pages:x.number_of_pages_median||''}));
- if(searchRequest!==req)return;
- out.innerHTML=matches.length?'<small>Search results</small>':'<p>No matches found. Try the author’s name or ISBN.</p>';
- for(const b of matches){
- const own=books.find(t=>sameBook(t,b));
- let el=document.createElement('button');el.className='entry';el.innerHTML=cover(b)+`<span><span class="display" style="font-size:20px">${esc(b.title)}</span><br><span class="fine" translate="no">${esc(b.author)}</span></span><small>${own?'In library':'Add'}</small>`;
- el.onclick=()=>own?details(own.id):edit(null,b);out.append(el);
+  const response=await fetch('https://itunes.apple.com/search?'+params,{signal:req.signal,credentials:'omit'});
+  if(!response.ok)throw Error('Apple Books search failed');
+  const {results}=await response.json();
+  if(searchRequest!==req||!out.isConnected)return;
+  const matches=results.filter(item=>item?.kind==='ebook'&&typeof item.trackName==='string'&&item.trackName.trim());
+  out.innerHTML=matches.length?'<small>Apple Books results</small>':'<p>No matches found. Try the author’s name or ISBN.</p>';
+  if(!matches.length)return;
+  const booksForSearch=matches.map(item=>{
+   const genres=Array.isArray(item.genres)?item.genres:[];
+   const genre=genres.find(value=>typeof value==='string'&&value.trim()&&!['books','libros'].includes(fold(value)));
+   return {title:item.trackName.trim(),author:typeof item.artistName==='string'?item.artistName.trim():'',genre:genre?.trim()||''}
+  });
+  const libraryWorks=findAppleBookMatches(booksForSearch,isbn,req.signal).catch(()=>null);
+  const resultsWithCovers=matches.map(async(item,index)=>{
+   const book=booksForSearch[index];
+   const year=String(item.releaseDate??'').match(/^\d{4}/)?.[0];
+   const own=books.find(existing=>sameBook(existing,book));
+   const result=document.createElement('button');
+   result.type='button';result.className='entry';
+   const work=libraryWorks.then(works=>works===null?undefined:works.get(book)||null);
+   const renderResult=metadata=>{
+    result.innerHTML=cover({...book,cover:metadata.cover})+`<span><span class="display" style="font-size:20px">${esc(book.title)}</span><br><span class="fine" translate="no">${esc([book.author,book.genre||metadata.genre,year].filter(Boolean).join(' · '))}</span></span><small>${own?'In library':'Add'}</small>`;
+   };
+   renderResult({});
+   result.onclick=()=>own?details(own.id):fillAppleBook(edit(null,book),book,work,isbn);
+   if(user){
+    const actions=document.createElement('article');
+    actions.className='bookSearchResult';
+    const request=document.createElement('button');
+    request.type='button';request.className='link';request.textContent='Ask an admin';
+    request.onclick=()=>openCatalogueBookRequest({title:matchTitle(book.title),author:matchAuthor(book.author)});
+    actions.append(result,request);
+    out.append(actions);
+   }else out.append(result);
+   const found=await work;
+   if(found&&searchRequest===req&&result.isConnected)renderResult(openLibraryBookDetails(found));
+  });
+  await Promise.all(resultsWithCovers);
+ }catch{
+  if(searchRequest===req&&out.isConnected)out.innerHTML='<p>Apple Books is unavailable. Try again or add the book by hand.</p>';
  }
- }catch{if(searchRequest===req)out.innerHTML='<p>Open Library is unavailable. Try again or add the book by hand.</p>'}
  finally{clearTimeout(timeout)}
 }
 
+
+function matchTitle(title){
+ return title.replace(/\s+\((?:[^(),]+,\s*)?(?:book|volume|vol\.?|libro|tomo)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\)$/i,suffix=>
+  /graphic novel|abridged|adaptation/i.test(suffix)?suffix:'')
+}
+const matchAuthor=author=>author.split(/\s+&\s+/)[0];
+const metadataWords=value=>fold(value).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+
+async function openLibraryJson(path,signal){
+ const response=await fetch('https://openlibrary.org'+path,{signal,credentials:'omit'});
+ if(!response.ok)throw Error('Open Library lookup failed');
+ return response.json()
+}
+
+async function findAppleBookMatches(candidates,isbn,signal){
+ const phrase=value=>'"'+value.replace(/[\\"]/g,'\\$&')+'"';
+ const parts=candidates.filter(book=>book.author).map(book=>
+  `(title:${phrase(matchTitle(book.title))} AND author:${phrase(matchAuthor(book.author))})`);
+ if(!parts.length)return new Map();
+ const query=isbn?'isbn:'+isbn:[...new Set(parts)].join(' OR ');
+ const params=new URLSearchParams({q:query,fields:'key,title,author_name,cover_i,subject',limit:'36'});
+ const {docs}=await openLibraryJson('/search.json?'+params,signal);
+ const matches=new Map();
+ for(const book of candidates){
+  const author=metadataWords(matchAuthor(book.author));
+  const title=metadataWords(matchTitle(book.title));
+  const matching=docs.filter(work=>author&&/^\/works\/OL\d+W$/.test(work.key)&&metadataWords(work.title)===title&&
+   work.author_name?.some(name=>metadataWords(name)===author));
+  if(matching.length===1)matches.set(book,matching[0]);
+ }
+ return matches
+}
+
+function openLibraryBookDetails(work){
+ const coverId=Number(work.cover_i);
+ const cover=Number.isSafeInteger(coverId)&&coverId>0?`https://covers.openlibrary.org/b/id/${coverId}-M.jpg`:'';
+ const genre=work.subject?.find(subject=>/^(?:fantasy|science fiction|romance|mystery|historical fiction|horror|young adult fiction|poetry|biography|memoir|graphic novels|fantasía|ciencia ficción|terror|poesía|biografía)$/i.test(subject))||'';
+ return {cover,genre}
+}
+
+function openLibrarySeries(editions,work,isbn){
+ const name=metadataWords(work.title);
+ const sameTitle=editions.filter(edition=>metadataWords(edition.title)===name);
+ const exact=isbn?sameTitle.filter(edition=>edition.isbn_13?.includes(isbn)||edition.isbn_10?.includes(isbn)):[];
+ const entries=(exact.length?exact:sameTitle).flatMap(edition=>Array.isArray(edition.series)?edition.series:[]);
+ const seriesByName=new Map();
+ for(const entry of entries){
+  if(typeof entry!=='string')continue;
+  const raw=entry.trim();
+  const numbered=raw.match(/^(.+?)(?:\s*[,;#]\s*|\s+--\s+|\s+(?:book|vol(?:ume)?\.?|libro|tomo)\s+)(?:(?:book|vol(?:ume)?\.?|libro|tomo)\s+)?(\d+(?:\.\d+)?)$/i);
+  const series=numbered?numbered[1].trim():raw;
+  if(!series||/^\d+$/.test(series))continue;
+  const key=metadataWords(series).replace(/^(?:the|el|la|los|las)\s+/,'').replace(/\s+(?:series|serie)$/,'');
+  if(!seriesByName.has(key))seriesByName.set(key,{series,numbers:new Set()});
+  const group=seriesByName.get(key);
+  if(numbered&&Number(numbered[2])>0){
+   if(!group.numbers.size)group.series=series;
+   group.numbers.add(Number(numbered[2]));
+  }
+ }
+ if(seriesByName.size!==1)return {};
+ const {series,numbers}=[...seriesByName.values()][0];
+ return {series,number:numbers.size===1?[...numbers][0]:''}
+}
+
+async function fillAppleBook(form,book,workPromise,isbn){
+ const details=form.elements.namedItem('cover').closest('details');
+ const state=document.createElement('p');
+ state.className='fine';state.setAttribute('role','status');
+ state.textContent='Checking Open Library for cover and series…';
+ details.before(state);
+ const touched=new Set();
+ const remember=event=>touched.add(event.target.name);
+ form.addEventListener('input',remember);
+ const stillEditing=()=>d.open&&form.isConnected;
+ const stillMatching=()=>stillEditing()&&form.elements.namedItem('title').value===book.title&&form.elements.namedItem('author').value===book.author;
+ let filled=false;
+ const fill=(field,value)=>{
+  const input=form.elements.namedItem(field);
+  if(!value||input.value||touched.has(field))return;
+  input.value=value;
+  if(details.contains(input))details.open=true;
+  filled=true;
+ };
+ try{
+  const work=await workPromise;
+  if(!stillMatching()){state.remove();return}
+  if(!work){
+   state.textContent=work===undefined?'Open Library details are unavailable.':'No exact match found in Open Library.';
+   return
+  }
+  const metadata=openLibraryBookDetails(work);
+  fill('cover',metadata.cover);fill('genre',metadata.genre);
+  const source=await openLibraryJson(work.key+'/editions.json?limit=24',AbortSignal.timeout(7000));
+  if(!stillMatching()){state.remove();return}
+  const series=openLibrarySeries(source.entries||[],work,isbn);
+  if(!touched.has('series')&&(!form.elements.namedItem('series').value||metadataWords(form.elements.namedItem('series').value)===metadataWords(series.series))){
+   fill('series',series.series);fill('number',series.number);
+  }
+  state.textContent=filled?'Open Library filled in available details.':'Open Library has no cover or series to add for this match.';
+ }catch{
+  if(stillEditing())state.textContent=filled?'Open Library filled in available details.':'Open Library details are unavailable.';
+ }finally{form.removeEventListener('input',remember)}
+}
 
 function fold(value){return String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim().replace(/\s+/g,' ')}
 function sameBook(a,b){return fold(a.title)===fold(b.title)&&fold(a.author)===fold(b.author)}
