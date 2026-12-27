@@ -98,7 +98,7 @@ async function sessionStart(){
    cloudBooks=await fetchLibrary()
   }
  }
- for(const src of ['sessions.js','preview.js','reader.js']){
+ for(const src of ['sessions.js','book-requests.js','preview.js','reader.js']){
   await new Promise((ok,fail)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=fail;document.body.append(s)})
  }
  if(user){

@@ -36,10 +36,34 @@ Add a book first|Añade un libro primero
 Set goal|Guardar objetivo
 Shelf:|Estantería:
 Add|Añadir
-Searching Open Library…|Buscando en Open Library…
-Search results|Resultados de búsqueda
+Searching Apple Books…|Buscando en Apple Books…
+Apple Books results|Resultados de Apple Books
+Request a book|Solicitar un libro
+Ask an admin|Solicitar al administrador
+Format|Formato
+Audiobook|Audiolibro
+Send request|Enviar solicitud
+Both formats are already in the catalogue.|Los dos formatos ya están en el catálogo.
+EPUB is already in the catalogue.|El EPUB ya está en el catálogo.
+Audiobook is already in the catalogue.|El audiolibro ya está en el catálogo.
+Enter a title and author.|Introduce un título y un autor.
+Sending request…|Enviando solicitud…
+That format is already in the catalogue.|Ese formato ya está en el catálogo.
+Request sent to the admins.|Solicitud enviada a los administradores.
+You already requested this format.|Ya has solicitado este formato.
+Could not send the request. Try again.|No se pudo enviar la solicitud. Inténtalo de nuevo.
+Book requests|Solicitudes de libros
+No pending book requests.|No hay solicitudes de libros pendientes.
+Mark reviewed|Marcar como revisada
+Could not load book requests.|No se pudieron cargar las solicitudes de libros.
+Could not update the request. Try again.|No se pudo actualizar la solicitud. Inténtalo de nuevo.
+Checking Open Library for cover and series…|Buscando la portada y la serie en Open Library…
+Open Library filled in available details.|Open Library ha rellenado los datos disponibles.
+No exact match found in Open Library.|No se ha encontrado una coincidencia exacta en Open Library.
+Open Library details are unavailable.|Los datos de Open Library no están disponibles.
+Open Library has no cover or series to add for this match.|Open Library no tiene portada ni serie que añadir para este libro.
 No matches found. Try the author’s name or ISBN.|Sin resultados. Prueba con el nombre del autor o el ISBN.
-Open Library is unavailable. Try again or add the book by hand.|Open Library no está disponible. Inténtalo de nuevo o añade el libro manualmente.
+Apple Books is unavailable. Try again or add the book by hand.|Apple Books no está disponible. Inténtalo de nuevo o añade el libro manualmente.
 Book settings|Ajustes del libro
 Go to page|Ir a la página
 Bookmarks & passages|Marcadores y citas
@@ -142,7 +166,7 @@ Burgundy|Burdeos
 Lavender|Lavanda
 Black|Negro
 Saved in this browser.|El tema se guarda en este navegador.
-Search Open Library|Buscar en Open Library
+Search Apple Books|Buscar en Apple Books
 Title, author or ISBN|Título, autor o ISBN
 Add manually|Añadir manualmente
 ‹ Back to search|‹ Volver a la búsqueda
