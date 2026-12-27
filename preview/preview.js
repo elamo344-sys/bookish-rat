@@ -1,5 +1,35 @@
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key='iw-edition-2',d=$('dialog'),m=$('main'),nav=$('nav');
+const alignMobileNav=(()=>{
+ const viewport=window.visualViewport
+ if(!viewport||!navigator.userAgent.includes('CriOS/'))return ()=>{}
+ const mobile=matchMedia('(max-width:899px)')
+ let frame,shift=0
+ function schedule(){
+  if(frame!==undefined)return
+  frame=requestAnimationFrame(()=>{
+   frame=undefined
+   const editing=document.activeElement?.matches('input:not([type=hidden]),textarea,[contenteditable]:not([contenteditable=false])')
+   let next=0
+   if(mobile.matches&&Math.abs(viewport.scale-1)<.01&&!editing&&nav.getClientRects().length){
+    // On iPhone Chrome, a fixed bar can keep the old layout viewport edge after the toolbar hides.
+    const layoutBottom=nav.getBoundingClientRect().bottom-shift
+    next=Math.max(0,Math.round(viewport.offsetTop+viewport.height-layoutBottom))
+   }
+   if(next===shift)return
+   shift=next
+   nav.style.transform=shift?`translateY(${shift}px)`:''
+  })
+ }
+ viewport.addEventListener('resize',schedule)
+ viewport.addEventListener('scroll',schedule)
+ mobile.addEventListener('change',schedule)
+ document.addEventListener('focusin',schedule)
+ document.addEventListener('focusout',schedule)
+ window.addEventListener('pageshow',schedule)
+ new ResizeObserver(schedule).observe(nav)
+ return schedule
+})();
 const catalogue=[
 ['Jane Eyre','Charlotte Brontë',320,'Gothic','Reading',128,'I am no bird; and no net ensnares me.'],
 ['Emma','Jane Austen',470,'Classics'],
@@ -318,6 +348,7 @@ function render(){
  document.title='Ink & Whiskers · '+tr(tab==='Home'?'Reading room':tab);
  document.documentElement.dataset.tone=data.tone||defaultTone;
  nav.innerHTML=mainNavigation();
+ alignMobileNav()
  m.innerHTML=pageHeading()+({Reader:()=>'<div id="readingDesk"></div>',Home:home,Library:library,Bookshelves:browseShelves,Journal:journal,Statistics:stats,Friends:()=>'',Profile:()=>`<section class="dashboardPanel profileSettings">${row(11,'Appearance','appearance()')}</section>`})[tab]();
  if(['Profile','Friends'].includes(tab))showAccount();
  if(tab==='Profile'&&user)showPublisher(m)
