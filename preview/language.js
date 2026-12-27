@@ -92,6 +92,7 @@ Library|Biblioteca
 Reader|Lectura
 Friends|Amigos
 Bookshelves|Estanterías
+Shelves|Estanterías
 Series|Series
 Quotes|Citas
 Journal|Diario
@@ -103,6 +104,7 @@ This removes the note from this device.|Se eliminará esta nota del dispositivo.
 Notes|Notas
 Reviews|Reseñas
 History|Historial
+Progress history|Historial de progreso
 Only on this device|Solo en este dispositivo
 Public reviews|Reseñas públicas
 New note|Nueva nota
@@ -121,6 +123,34 @@ Appearance|Apariencia
 Add book|Añadir libro
 Guest · Sign in|Iniciar sesión
 Reading room|Sala de lectura
+In progress|En curso
+Open Reader|Abrir el lector
+Library page|Página en la biblioteca
+Progress saved on this device|Progreso guardado en este dispositivo
+Position saved on this device|Posición guardada en este dispositivo
+Progress synced to your library|Progreso sincronizado con tu biblioteca
+Waiting to sync|Pendiente de sincronizar
+Could not save reading progress|No se pudo guardar el progreso de lectura
+Complete details|Completar detalles
+Looking for missing book details…|Buscando los detalles que faltan…
+Save selected details|Guardar los detalles seleccionados
+Back to book|Volver al libro
+This book already has details for every field.|Este libro ya tiene todos los campos completos.
+Add an author or ISBN in Edit book to look up this title.|Añade un autor o ISBN en Editar libro para buscar este título.
+Book details are temporarily unavailable.|Los detalles del libro no están disponibles en este momento.
+The catalogues have no additional details for this book.|Los catálogos no tienen más detalles sobre este libro.
+No reliable match found. Check the title, author or ISBN.|No se encontró una coincidencia fiable. Comprueba el título, el autor o el ISBN.
+Choose which missing details to save.|Elige qué detalles quieres guardar.
+Open Library estimate|Estimación de Open Library
+Page count|Número de páginas
+Cover|Portada
+Try again|Volver a intentar
+Choose a detail that is still missing.|Elige un detalle que aún falte.
+Ink & Whiskers home|Inicio de Ink & Whiskers
+Saved quote|Cita guardada
+Add a book to track what you read.|Añade un libro para registrar tus lecturas.
+Books marked Want to read will appear here.|Aquí aparecerán los libros marcados como Pendiente.
+Your books|Tus libros
 Reading|Leyendo
 Now reading|En curso
 Update progress|Actualizar progreso
@@ -132,6 +162,7 @@ My|Mi
 library|biblioteca
 Reader & downloads|Lectura y descargas
 Search library|Buscar en la biblioteca
+Search your library|Buscar en tu biblioteca
 Search title, author or genre|Buscar por título, autor o género
 Reading status|Estado de lectura
 Sort library|Ordenar biblioteca
@@ -160,6 +191,7 @@ Current page|¿En qué página estás?
 Save progress|Guardar progreso
 Reading room colours|Tema de la aplicación
 Forest|Bosque
+Garnet|Granate
 Parchment|Pergamino
 Walnut|Nogal
 Midnight|Medianoche
@@ -168,6 +200,9 @@ Lavender|Lavanda
 Black|Negro
 Saved in this browser.|El tema se guarda en este navegador.
 Search Apple Books|Buscar en Apple Books
+Search Apple Books and downloads|Buscar en Apple Books y en el catálogo de descargas
+Search|Buscar
+Reading statistics|Estadísticas de lectura
 Title, author or ISBN|Título, autor o ISBN
 Add manually|Añadir manualmente
 ‹ Back to search|‹ Volver a la búsqueda
@@ -322,6 +357,8 @@ A book arrives at a button shop, sixty years after the library closed. The borro
 function tr(s){
  if(language!=='es')return s
  if(Object.hasOwn(spanish,s))return spanish[s]
+ if(/^Resume listening · /.test(s))return s.replace('Resume listening · ','Seguir escuchando · ')
+ if(/^Resume · Page \d+ of \d+$/.test(s))return s.replace('Resume · Page ','Continuar · Página ').replace(' of ',' de ')
  if(/^Current page of \d+$/.test(s))return 'Página actual (de '+s.split(' ').pop()+')'
  if(/^Searching Open Library for /.test(s))return s.replace('Searching Open Library for ','Buscando en Open Library: ').replace('” by ','”, de ')
  if(/^\d+ of \d+ books finished$/.test(s))return s.replace(' of ',' de ').replace(' books finished',' libros leídos')

@@ -12,11 +12,12 @@ const client=window.supabase&&cfg?.url&&cfg?.key?window.supabase.createClient(cf
 let user=null,people=[],cloudBooks=[],accountProfile=null,loadingCloud=false,cloudTimer,revision=0
 const check=result=>{if(result.error)throw result.error;return result.data}
 const localKey='iw-edition-2'
+const defaultTone='Garnet'
 const storageKey=()=>user?localKey+':'+user.id:localKey
 function loadLibrary(){
  const saved=JSON.parse(localStorage.getItem(storageKey())||'null')
  if(!user)return saved
- return {tone:'Forest',goal:12,faves:[],...saved,name:accountProfile?.username||'',bio:accountProfile?.bio||'',books:cloudBooks,separateDemoGenres:true}
+ return {tone:defaultTone,goal:12,faves:[],...saved,name:accountProfile?.username||'',bio:accountProfile?.bio||'',books:cloudBooks,separateDemoGenres:true}
 }
 function persistLibrary(state){
  if(!user){localStorage.setItem(localKey,JSON.stringify(state));return}
@@ -36,7 +37,8 @@ function scheduleCloud(){
 }
 async function refreshCloud(){
  if(!user)return
- if(loadingCloud||d.open||document.body.classList.contains('inReader')||document.querySelector('main form:focus-within')||document.querySelector('main input:focus')){scheduleCloud();return}
+ if(document.body.classList.contains('inReader'))return
+ if(loadingCloud||d.open||document.querySelector('main form:focus-within')||document.querySelector('main input:focus')){scheduleCloud();return}
  const before=revision
  try{
   const fresh=await fetchLibrary()
@@ -57,6 +59,32 @@ async function writeCloud(entries,deleted){
   if(check(result).length!==(deleted?1:rows.length))throw Error('Sync unavailable')
   return true
  }catch(err){alert(tr('Could not save')+' · '+err.message);return false}
+ finally{revision++;loadingCloud=false;scheduleCloud()}
+}
+async function writeReaderProgress(bookId,position){
+ if(!user||!accountProfile)return true
+ if(loadingCloud)return false
+ const owner=user.id
+ const table=()=>client.from('books')
+ loadingCloud=true;revision++
+ try{
+  const row=check(await table().select('data').eq('id',bookId).eq('owner',owner).maybeSingle())
+  if(!row)return true
+  const changes=readerProgressUpdate(row.data,position)
+  if(changes){
+   // Compare the version we read so concurrent edits and session logs keep their fields.
+   const saved=check(await table().update({data:{...row.data,...changes}})
+    .eq('id',bookId).eq('owner',owner).eq('data',JSON.stringify(row.data)).select('id'))
+   if(!saved.length)return false
+  }
+  const book=lookup(bookId)
+  if(book){
+   const progress={pages:row.data.pages,progress:row.data.progress,status:row.data.status,...changes}
+   recordProgressHistory(book,{...book,...progress},'reader')
+   Object.assign(book,progress)
+  }
+  return true
+ }catch{return false}
  finally{revision++;loadingCloud=false;scheduleCloud()}
 }
 window.IWSessionCloud={
@@ -149,8 +177,8 @@ async function profileSave(e){
 }
 function showAccount(){
  const area=document.createElement('section')
- area.className='account'
- m.prepend(area)
+ area.className='account dashboardPanel'
+ m.append(area)
  socialPage(area)
  if(user&&tab==="Profile")inviteAdmin(area)
 }

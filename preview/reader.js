@@ -25,22 +25,41 @@ let current=null,readingFont=Number(localStorage.getItem('iw-size'))||20
 function bookplate(b){
  return `<span class="plate">${ico(isAudio(b)?5:1)}<small>${esc(b.kind)}</small></span>`
 }
-function deskRow(b){
+function deviceCover(file,book){
+ if(book?.cover)return cover(book)
+ return file.cover?cover(file):bookplate(file)
+}
+function deskRow(b,{home=false}={}){
  const lib=linked(b.id);if(lib)b={...b,title:lib.title,author:lib.author}
  let p=loc(b.id)
- return `<article class="localBook">${bookplate(b)}<div><button class="openTitle" onclick="openLocal('${b.id}')">${esc(b.title)}</button><div class="by">${esc(b.author||'Personal copy')}</div>${meter(p.percent,100)}<button class="link" onclick="openLocal('${b.id}')">${p.percent===100?'Finished':p.started?'Resume':isAudio(b)?'Listen':'Read'}${p.started?' · '+(isAudio(b)?clock(p.offset):p.percent+'%'):''}</button> <button class="link detailsLink" onclick="libraryFromFile('${b.id}')">${lib?'Library details':'Link to library'}</button></div><button class="icon" aria-label="Manage ${esc(b.title)}" onclick="manageLocal('${b.id}')">${ico(9)}</button></article>`
+ const audio=isAudio(b)
+ const resumeWord=home&&audio?'Resume listening':'Resume'
+ const resumeLabel=p.percent===100?'Finished':p.started?resumeWord:audio?'Listen':'Read'
+ const pdfPage=p.pagePosition?.filePage
+ const progress=p.started?' · '+(audio?clock(p.offset):pdfPage?`Page ${pdfPage} of ${p.pagePosition.filePages}`:p.percent+'%'):''
+ const resume=`<button class="${home?'action':'link'}" onclick="openLocal('${b.id}')">${resumeLabel+progress}</button>`
+ const details=`<button class="link detailsLink" onclick="libraryFromFile('${b.id}')">${lib?'Library details':'Link to library'}</button>`
+ const hasPage=lib&&(+lib.pages||+lib.progress)
+ const format=audio?'Audiobook':b.kind.toUpperCase()
+ return `<article class="localBook">${deviceCover(b,lib)}
+ <div><button class="openTitle" onclick="openLocal('${b.id}')">${esc(b.title)}</button>
+ <div class="by">${esc(b.author||'Personal copy')}</div>${!home||audio?`<small class="readerFormat">${esc(format)}</small>`:''}${meter(p.percent,100)}
+ ${home?`${hasPage?`<div class="nums">${trackedPage(lib)}</div>`:''}${resume}
+ <div class="row resumeLinks">${details}${lib&&(!audio||hasPage)?progressButton(lib):''}${lib?sessionButton(lib.id):''}</div>`
+ :`<div class="row">${resume}${details}</div>`}</div>
+ <button class="icon" aria-label="Manage ${esc(b.title)}" onclick="manageLocal('${b.id}')">${ico(9)}</button></article>`
 }
 function refreshShelf(){if(tab==="Reader")renderDesk();else syncLocalUI()}
 async function renderDesk(){
  const el=$('#readingDesk');if(!el)return
- el.innerHTML=`<div class="mast"><div><small>On this device</small><h1>The <i>reader</i></h1></div></div>
+ el.innerHTML=`<section class="dashboardPanel readerImport">
  <button class="action import" onclick="document.getElementById('pickBook').click()">${ico(10)} Import a book or audiobook</button>
  <input hidden id="pickBook" type="file" accept="${allowed.map(x=>'.'+x).join(',')}" onchange="if(this.files[0])importLocal(this.files[0])">
- <p class="fine">EPUB, PDF, TXT, MP3, M4B, M4A, OGG or WAV · DRM-free</p><p id="fileStatus" role="status"></p><div id="deviceList"></div>`
+ <p class="fine">EPUB, PDF, TXT, MP3, M4B, M4A, OGG or WAV · DRM-free</p><p id="fileStatus" role="status"></p></section><div id="deviceList"></div>`
  try{
  let items=await disk('getAll');items.sort((a,b)=>(loc(b.id).time||b.added)-(loc(a.id).time||a.added))
 
- el.querySelector('#deviceList').innerHTML=items.length?`<section class="section"><h2>On my shelf</h2>${items.map(deskRow).join('')}</section>`:''
+ el.querySelector('#deviceList').innerHTML=items.length?`<section class="dashboardPanel"><h2>On my shelf</h2>${items.map(deskRow).join('')}</section>`:''
  }catch{el.querySelector('#fileStatus').textContent='Local storage is unavailable. Try a regular browser window.'}
 }
 function reportIssue(e){const t=e.name==='QuotaExceededError'?'Storage is full. Free up some space first.':e.message||'Unable to open this file.';if($('#fileStatus'))$('#fileStatus').textContent=t;else notice(t)}
@@ -115,24 +134,64 @@ async function parseEPUB(file){
 
 const pane=document.createElement('section')
 pane.id='readerPane';pane.hidden=true;document.body.append(pane)
-function record(){
+function record(finished=false){
  const x=current;if(!x||!x.ready)return
  const p=x.p,view=$('#leaf')
  if(x.audio){
  if(!isFinite(x.audio.duration))return
  p.offset=x.audio.currentTime;p.percent=Math.floor(100*p.offset/x.audio.duration)
  }else{
- const fraction=view.scrollTop/Math.max(1,view.scrollHeight-view.clientHeight)
+ const fraction=Math.min(1,Math.max(0,view.scrollTop/Math.max(1,view.scrollHeight-view.clientHeight)))
+ const position=x.chapterWeights
+  ?(x.chapterWeights[p.index]+fraction*(x.chapterWeights[p.index+1]-x.chapterWeights[p.index]))/x.chapterWeights[x.count]
+  :(p.index+fraction)/x.count
  p.offset=fraction
- p.percent=Math.floor(100*(p.index+fraction)/x.count)
- if(p.index===x.count-1&&fraction>.997)p.percent=100
+ p.percent=finished||p.index===x.count-1&&fraction>.997?100:Math.min(99,Math.floor(100*position))
+ if(x.b.kind==='pdf'||x.b.kind==='epub'){
+  p.pagePosition={fraction:position,filePage:x.pdf?p.index+1:null,filePages:x.pdf?x.count:x.declaredPages,finished:p.percent===100}
+  const lib=linked(x.b.id)
+  const label=$('#readerPageEstimate')
+  if(lib&&label){
+   const total=validPageCount(lib.pages)||p.pagePosition.filePages
+   const page=mappedReaderPage(p.pagePosition,total)
+   label.textContent=page&&!(x.pdf&&total===x.count)?tr('Library page')+' ≈'+page:''
+  }
  }
- p.time=Date.now();p.started=true;remember(x.b.id,p)
+ }
+ p.time=Date.now();p.started=true
+ try{
+  remember(x.b.id,p)
+  if(p.pagePosition){
+   syncTextProgress(x.b.id,p.pagePosition)
+   showReaderSaveStatus(x)
+  }
+ }catch{
+  showReaderSaveStatus(x,'Could not save reading progress')
+ }
  $('#readPercent').textContent=p.percent+'%'
 }
-async function closeLocal(){
+function showReaderSaveStatus(x,message){
+ if(!x||current!==x||!x.p.pagePosition)return
+ const status=$('#readerSaveStatus')
+ if(!status)return
+ const book=linked(x.b.id)
+ if(!message){
+  if(!book)message='Position saved on this device'
+  else if(user&&localStorage.getItem(progressQueuePrefix+book.id))message='Waiting to sync'
+  else if(x.progressSynced)message='Progress synced to your library'
+  else message=user?'Position saved on this device':'Progress saved on this device'
+ }
+ if(status.dataset.message!==message){
+  status.dataset.message=message
+  status.textContent=message
+ }
+}
+async function closeLocal(finished=false){
  const x=current;if(!x)return
- record();current=null;syncProgress(x.b.id)
+ record(finished);current=null
+ if(x.audio||x.b.kind==='txt')void syncProgress(x.b.id)
+ else void flushReaderProgress()
+ if(user)scheduleCloud()
  if(x.audio){x.audio.pause();URL.revokeObjectURL(x.url)}
  if(x.pdf)x.pdf.destroy()
  d.close();pane.classList.remove('hasRail');pane.replaceChildren();pane.hidden=true;document.body.classList.remove('inReader')
@@ -147,7 +206,7 @@ async function openLocal(id){
  pane.innerHTML=`<div class="readHead"><button aria-label="Close reader" onclick="closeLocal()">‹ Shelf</button><span>${esc(b.title)}</span><button aria-label="Bookmarks and passages" onclick="marks()">${ico(16)}</button></div><div id="leaf" tabindex="0">Loading…</div><div id="readFoot"></div>`
  const body=$('#leaf'),foot=$('#readFoot')
  if(isAudio(b)){
- body.innerHTML=`<div class="listen">${bookplate(b)}<h2>${esc(b.title)}</h2><p>${esc(b.author)}</p><audio controls preload="metadata"></audio><div class="line"><button onclick="skip(-15)">−15 sec</button><select aria-label="Speed" onchange="current.audio.playbackRate=Number(this.value)">${[.75,1,1.25,1.5,1.75,2].map(n=>`<option value="${n}" ${n===1?'selected':''}>${n}×</option>`).join('')}</select><button onclick="skip(15)">+15 sec</button></div></div>`
+ body.innerHTML=`<div class="listen">${deviceCover(b,lib)}<h2>${esc(b.title)}</h2><p>${esc(b.author)}</p><audio controls preload="metadata"></audio><div class="line"><button onclick="skip(-15)">−15 sec</button><select aria-label="Speed" onchange="current.audio.playbackRate=Number(this.value)">${[.75,1,1.25,1.5,1.75,2].map(n=>`<option value="${n}" ${n===1?'selected':''}>${n}×</option>`).join('')}</select><button onclick="skip(15)">+15 sec</button></div></div>`
  foot.innerHTML='<div class="line">Listening progress <span id="readPercent">—</span></div>'
  const a=x.audio=body.querySelector('audio')
  a.onloadedmetadata=()=>{if(current!==x)return;a.currentTime=x.p.offset;x.ready=true;record()}
@@ -158,7 +217,16 @@ async function openLocal(id){
  }
  if(b.kind==='pdf'){x.pdf=await loadPDF(b);x.count=x.pdf.numPages}
  else{
- if(b.kind==='epub')x.chapters=(await parseEPUB(b.file)).chapters
+ if(b.kind==='epub'){
+  const epub=await parseEPUB(b.file)
+  x.chapters=epub.chapters;x.declaredPages=epub.pages
+  // Weight chapters by text length so a short heading does not count like a long chapter.
+  x.chapterWeights=[0]
+  for(const chapter of x.chapters){
+   const length=chapter.paras.reduce((sum,text)=>sum+text.length,0)
+   x.chapterWeights.push(x.chapterWeights.at(-1)+Math.max(1,length))
+  }
+ }
  else{
  const text=await b.file.text()
  x.chapters=(text.match(/[\s\S]{1,14000}(?:\s|$)/g)||[text]).map((v,i)=>({heading:'Part '+(i+1),paras:v.split(/\n\s*\n/)}))
@@ -166,7 +234,7 @@ async function openLocal(id){
  x.count=x.chapters.length
  }
  if(current!==x)return
- foot.innerHTML=`<div class="line"><button id="prev" onclick="turnPage(-1)">‹ Prev</button><button onclick="contents()" id="chapterNo"></button><span id="readPercent"></span><button id="next" onclick="turnPage(1)">Next ›</button></div><div class="line controls"><button onclick="adjust(-1)" aria-label="Smaller">A−</button><button onclick="adjust(1)" aria-label="Larger">A+</button>${x.pdf?'':'<button onclick="readingStyle()">Font</button><button onmousedown="event.preventDefault()" onclick="passage()">Quote</button>'}<button onclick="markHere()">Bookmark</button></div>`
+ foot.innerHTML=`<div class="line"><button id="prev" onclick="turnPage(-1)">‹ Prev</button><button onclick="contents()" id="chapterNo"></button><span id="readPercent"${x.pdf?' hidden':''}></span><button id="next" onclick="turnPage(1)">Next ›</button></div><div class="line controls"><button onclick="adjust(-1)" aria-label="Smaller">A−</button><button onclick="adjust(1)" aria-label="Larger">A+</button>${x.pdf?'<button id="finishPdf" hidden onclick="finishBook()">Mark finished</button>':'<button onclick="readingStyle()">Font</button><button onmousedown="event.preventDefault()" onclick="passage()">Quote</button>'}<button onclick="markHere()">Bookmark</button></div><div class="readerProgressMeta"><span id="readerPageEstimate"></span><span id="readerSaveStatus" role="status"></span></div>`
  body.onscroll=()=>{if(current===x)record()}
  if(x.chapters)chapterRail(x);await displayPage(x.p.index,x.p.offset)
  }catch(e){await closeLocal();reportIssue(e)}
@@ -181,6 +249,7 @@ async function displayPage(index,offset=0){
  $('#chapterNo').textContent=(x.pdf?'Page ':'§ ')+(i+1)+' / '+x.count
  $('#prev').disabled=i===0;$('#next').disabled=i===x.count-1
  if(x.pdf){
+ $('#finishPdf').hidden=i!==x.count-1
  const page=await x.pdf.getPage(i+1);if(x!==current||turn!==x.turn)return
  const canvas=document.createElement('canvas'),w=(el.clientWidth-18)*readingFont/20
  const vp=page.getViewport({scale:Math.min(3,w*2/page.getViewport({scale:1}).width)})
@@ -194,7 +263,7 @@ async function displayPage(index,offset=0){
  }
  if(!x.pdf){const t=el.querySelector('.prose');t.style.fontFamily=({'Sans serif':'system-ui',Monospace:'monospace'})[localStorage.getItem('iw-face')]||'var(--serif)';t.style.paddingInline=({Narrow:'4%',Wide:'12%'})[localStorage.getItem('iw-margin')]||'7%'}el.scrollTop=offset*Math.max(0,el.scrollHeight-el.clientHeight);el.scrollLeft=0;x.ready=true;record()
 }
-function finishBook(){const x=current;closeLocal();x.p.percent=100;remember(x.b.id,x.p);syncProgress(x.b.id);refreshShelf()}
+function finishBook(){void closeLocal(true)}
 function turnPage(dir){if(current.ready)displayPage(current.p.index+dir)}
 function adjust(dir){readingFont=Math.max(15,Math.min(32,readingFont+dir*2));localStorage.setItem('iw-size',readingFont);displayPage(current.p.index,current.p.offset)}
 function contents(){
@@ -221,8 +290,12 @@ function passage(){
  if(s.toString().length>1500){notice('Select a shorter passage.');return}
  markHere(s.toString().trim());s.removeAllRanges()
 }
-window.addEventListener('pagehide',record)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)record()})
+window.addEventListener('pagehide',()=>{record();void flushReaderProgress()})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)record()
+ void flushReaderProgress()
+})
+window.addEventListener('online',()=>void flushReaderProgress())
 window.addEventListener('popstate',()=>{if(current)closeLocal()})
 document.addEventListener('keydown',e=>{if(!current||d.open)return;if(e.key==='Escape')closeLocal();else if(!current.audio&&['ArrowLeft','ArrowRight'].includes(e.key))turnPage(e.key==='ArrowRight'?1:-1)})
 if(tab==='Reader')renderDesk()
@@ -231,17 +304,26 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 
 async function syncLocalUI(){
  const active=tab
- if(!['Home','Journal','Library'].includes(active))return
+ if(!['Home','Journal'].includes(active))return
  const items=await disk('getAll')
  if(active!==tab||(active==='Journal'&&journalMode!=='quotes'))return
  document.querySelectorAll('.linkedReader').forEach(el=>el.remove())
- const recent=items.filter(b=>loc(b.id).started&&loc(b.id).percent<100).sort((a,b)=>loc(b.id).time-loc(a.id).time)
- const box=document.createElement('section');box.className='linkedReader'
- if(active==='Home'||active==='Library'){
- const b=recent[0];if(!b)return
- box.innerHTML=`<div class="line"><small>Continue ${isAudio(b)?'listening':'reading'}</small><button class="link" onclick="go('Reader')">Device shelf</button></div>`+deskRow(b)
- const anchor=m.querySelector(active==='Home'?'.mast':'.readerLink');anchor?.after(box)
+ if(active==='Home'){
+  const recent=items.filter(file=>loc(file.id).started&&loc(file.id).percent<100)
+   .sort((a,b)=>loc(b.id).time-loc(a.id).time)
+  const resumable=[recent.find(file=>!isAudio(file)),recent.find(isAudio)].filter(Boolean)
+  const tracked=m.querySelector('#homeTracking')
+  const resumeBookIds=new Set(resumable.map(file=>linked(file.id)?.id))
+  if(tracked){
+   const cards=[...tracked.querySelectorAll('[data-reading-book]')]
+   for(const card of cards)card.hidden=resumeBookIds.has(card.dataset.readingBook)
+   tracked.hidden=cards.every(card=>card.hidden)
+  }
+  m.querySelector('#homeResume').innerHTML=resumable.map(file=>`<section class="dashboardPanel resumePanel">
+   <div class="line"><h2>${isAudio(file)?'Continue listening':'Continue reading'}</h2><button class="link" onclick="go('Reader')">Open Reader${ico(13)}</button></div>
+   ${deskRow(file,{home:true})}</section>`).join('')
  }else{
+ const box=document.createElement('section');box.className='linkedReader'
  let texts=[]
  for(const b of items)loc(b.id).marks.forEach(v=>{
  if(v.passage&&fold(v.label+' '+b.title+' '+b.author).includes(fold(query)))texts.push(`<article class="quote"><small>From the reader</small><blockquote>${esc(v.label)}</blockquote><button class="link" onclick="openPassage('${b.id}',${v.index},${v.offset})">${esc(b.title)}</button></article>`)
@@ -309,6 +391,82 @@ function unlinkFile(id){
  b.files=b.files.filter(f=>f.id!==id)
  persist()
 }
+function mappedReaderPage(position,total){
+ if(!total)return null
+ if(position.finished)return total
+ if(position.filePage)return Math.max(1,Math.floor(total*position.filePage/position.filePages))
+ return Math.min(total,Math.max(1,Math.ceil(total*position.fraction)))
+}
+function readerProgressUpdate(book,position){
+ const currentTotal=validPageCount(book.pages)
+ const total=currentTotal||position.filePages
+ const page=mappedReaderPage(position,total)
+ const changes={}
+ if(!currentTotal&&total&&total>=(+book.progress||0))changes.pages=total
+ if(page>(+book.progress||0))changes.progress=page
+ if(position.finished&&book.status!=='Read')changes.status='Read'
+ else if(book.status==='Want to read')changes.status='Reading'
+ return Object.keys(changes).length?changes:null
+}
+const progressQueuePrefix='iw-reader-progress:'+(user?.id||'guest')+':'
+let readerSyncTimer, syncingReader=false, readerRetryDelay=2000
+function syncTextProgress(fileId,position){
+ const book=linked(fileId)
+ if(!book||!readerProgressUpdate(book,position))return
+ if(!user){
+  const library=loadLibrary()
+  const saved=library?.books.find(entry=>entry.id===book.id&&entry.files?.some(file=>file.id===fileId))
+  const changes=saved&&readerProgressUpdate(saved,position)
+  if(!changes)return
+  recordProgressHistory(saved,{...saved,...changes},'reader')
+  Object.assign(saved,changes)
+  Object.assign(book,changes)
+  persistLibrary(library)
+  return
+ }
+ const key=progressQueuePrefix+book.id
+ const prior=JSON.parse(localStorage.getItem(key)||'null')
+ // A queued position should still count if the reader flips back before the save.
+ if(!prior||!prior.position.finished&&completionFraction(position)>=completionFraction(prior.position)){
+  const next=JSON.stringify({fileId,position})
+  if(localStorage.getItem(key)!==next)localStorage.setItem(key,next)
+ }
+ if(!readerSyncTimer)readerSyncTimer=setTimeout(flushReaderProgress,1200)
+}
+function completionFraction(position){
+ if(position.finished)return 1
+ return position.filePage?position.filePage/position.filePages:position.fraction
+}
+async function flushReaderProgress(){
+ clearTimeout(readerSyncTimer);readerSyncTimer=null
+ if(!user||syncingReader||!navigator.onLine)return
+ syncingReader=true
+ let retry=false
+ try{
+  for(const key of Object.keys(localStorage).filter(key=>key.startsWith(progressQueuePrefix))){
+   const raw=localStorage.getItem(key)
+   if(!raw)continue
+   const {fileId,position}=JSON.parse(raw)
+   const book=linked(fileId)
+   const id=key.slice(progressQueuePrefix.length)
+   const saved=book?.id!==id||await writeReaderProgress(id,position)
+   if(!saved)retry=true
+   if(saved&&localStorage.getItem(key)===raw)localStorage.removeItem(key)
+   if(current?.b.id===fileId&&book?.id===id){
+    if(saved)current.progressSynced=true
+    showReaderSaveStatus(current)
+   }
+   if(saved&&localStorage.getItem(key)&&!readerSyncTimer)readerSyncTimer=setTimeout(flushReaderProgress,1200)
+  }
+ }finally{
+  syncingReader=false
+  if(retry&&!readerSyncTimer&&!document.hidden){
+   readerSyncTimer=setTimeout(flushReaderProgress,readerRetryDelay)
+   readerRetryDelay=Math.min(readerRetryDelay*2,30000)
+  }else if(!retry)readerRetryDelay=2000
+ }
+}
+void flushReaderProgress()
 async function syncProgress(id){
  const link=linked(id),p=loc(id)
  if(!link||!p.started)return
@@ -382,7 +540,9 @@ function reviewImport(b,already=false){
  try{
  await disk('put',{...b,...v,title:entry.title,author:entry.author||''})
  if(!await save(entry)){if(!already)await disk("delete",b.id);button.disabled=false;return}
- if(loc(b.id).started)syncProgress(b.id)
+ const position=loc(b.id)
+ if(position.pagePosition)syncTextProgress(b.id,position.pagePosition)
+ else if(position.started&&b.kind!=='epub'&&b.kind!=='pdf')void syncProgress(b.id)
  if(form.isConnected&&d.open){d.close();render();details(entry.id)}
  else render()
  }catch(err){
