@@ -268,6 +268,28 @@ Library details|Detalles del libro
 Continue reading|Seguir leyendo
 Continue listening|Seguir escuchando
 Searching…|Buscando…
+Reading sessions|Sesiones de lectura
+Continue reading session|Continuar la sesión de lectura
+Start timer|Iniciar cronómetro
+Pause timer|Pausar cronómetro
+Resume timer|Reanudar cronómetro
+Finish session|Terminar sesión
+Discard timer|Descartar cronómetro
+Log a session manually|Registrar una sesión manualmente
+Duration in minutes|Duración en minutos
+Ending page|Página final
+Save session|Guardar sesión
+Session history|Historial de sesiones
+No reading sessions yet.|Todavía no hay sesiones de lectura.
+Could not load session history.|No se pudo cargar el historial de sesiones.
+Session saved.|Sesión guardada.
+Could not save the session. Retry to use the same details.|No se pudo guardar la sesión. Vuelve a intentarlo con los mismos datos.
+An unsaved session needs your attention.|Tienes una sesión pendiente de guardar.
+Discard unsaved session|Descartar sesión pendiente
+A timer is already active for another book.|Ya hay un cronómetro activo para otro libro.
+Could not access the session draft on this device.|No se pudo acceder al borrador de la sesión en este dispositivo.
+Timed session|Sesión cronometrada
+Manual session|Sesión manual
 A book arrives at a button shop, sixty years after the library closed. The borrower is waiting under the floorboards.|Un libro llega a una tienda de botones sesenta años después del cierre de la biblioteca. Quien lo pidió prestado espera bajo las tablas del suelo.`.split('\n').map(line=>line.split('|')))
 function tr(s){
  if(language!=='es')return s

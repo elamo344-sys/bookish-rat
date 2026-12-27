@@ -104,8 +104,10 @@ dialog>.modalHead{position:sticky;top:0;z-index:4;background:var(--paper);paddin
 dialog .sticky{bottom:0;z-index:2;padding-bottom:max(12px,env(safe-area-inset-bottom))}
 .findBook{display:grid;grid-template-columns:1fr 48px;gap:8px;margin:6px 0 0}
 .manual{margin:2px 0 10px}
-.bookActions{display:flex;gap:14px;justify-content:space-between;border-block:1px solid var(--rule);margin-bottom:18px;padding:4px 0}
+.bookActions{display:flex;flex-wrap:wrap;gap:0 14px;justify-content:space-between;border-block:1px solid var(--rule);margin-bottom:18px;padding:4px 0}
 .bookActions button{min-height:44px}
+.readingProgressActions{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
+.readingProgressActions .link{min-height:44px}
 @media(min-width:900px){nav{top:100px;max-height:calc(100dvh - 100px);overflow-y:auto}}
 @media(max-width:365px){header .brand{font-size:clamp(16px,5vw,19px)}}
 .shelfViews{display:flex;gap:12px;border-bottom:1px solid var(--rule);margin-bottom:18px}

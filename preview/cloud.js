@@ -59,6 +59,30 @@ async function writeCloud(entries,deleted){
  }catch(err){alert(tr('Could not save')+' · '+err.message);return false}
  finally{revision++;loadingCloud=false;scheduleCloud()}
 }
+window.IWSessionCloud={
+ accountId:()=>user?.id||null,
+ async list(bookId){
+  if(!user)throw Error(tr('Sign in to sync your library'))
+  return check(await client.from('reading_sessions').select('id,source,duration_seconds,end_page,logged_at')
+   .eq('owner',user.id).eq('book_id',bookId).order('logged_at',{ascending:false}).order('id',{ascending:false}).limit(50))
+ },
+ async log({id,bookId,source,durationSeconds,endPage}){
+  if(!user||!accountProfile)throw Error(tr('Save your profile first'))
+  if(loadingCloud)throw Error(tr('Saving…'))
+  loadingCloud=true;revision++
+  try{
+   const result=check(await client.rpc('iw_log_reading_session',{
+    p_session_id:id,p_book_id:bookId,p_source:source,p_duration_seconds:durationSeconds,p_end_page:endPage
+   }))
+   const book=lookup(bookId)
+   if(book&&result.book?.id===bookId){
+    book.progress=result.book.data.progress
+    book.status=result.book.data.status
+   }
+   return result.session
+  }finally{revision++;loadingCloud=false;scheduleCloud()}
+ }
+}
 async function sessionStart(){
  if(client){
   user=check(await client.auth.getSession()).session?.user||null
@@ -74,7 +98,7 @@ async function sessionStart(){
    cloudBooks=await fetchLibrary()
   }
  }
- for(const src of ['preview.js','reader.js']){
+ for(const src of ['sessions.js','preview.js','reader.js']){
   await new Promise((ok,fail)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=fail;document.body.append(s)})
  }
  if(user){
