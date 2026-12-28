@@ -773,6 +773,23 @@ function shelfView(field){if(field==='series')return seriesGroups()
  return action+(sections.join('')||`<section class="dashboardPanel"><p>${empty}</p></section>`)
 }
 const editionText=(en,es)=>language==='es'?es:en
+function catalogueFileKind(item){
+ if(item.format==='epub'||item.format==='pdf')return item.format
+ if(item.format==='audiobook'&&['mp3','m4b'].includes(item.audio_file_format))return item.audio_file_format
+ return null
+}
+function catalogueEditionLabel(item,kind){
+ const format=item.format==='audiobook'
+  ? `${editionText('Audiobook','Audiolibro')} · ${kind.toUpperCase()}`
+  : kind.toUpperCase()
+ const languageCode=item.language_code?.toUpperCase()
+ const fields=[languageCode==='UND'?'':languageCode,format,Math.ceil(item.size_bytes/1024)+' KB']
+ if(item.format==='audiobook'){
+  if(Number.isInteger(item.duration_seconds)&&item.duration_seconds>0)fields.push(clock(item.duration_seconds))
+  if(item.narrator)fields.push(editionText('Narrated by','Narrado por')+' '+item.narrator)
+ }
+ return fields.filter(Boolean).join(' · ')
+}
 let editionBusy=false
 async function findEditions(term){
  const box=$('#editionResults')
@@ -781,20 +798,24 @@ async function findEditions(term){
  box.replaceChildren(body)
  body.textContent=editionText('Searching catalogue…','Buscando en el catálogo…')
  try{
-  const rows=check(await client.rpc('search_catalogue',{term}))
+  let result=await client.rpc('search_catalogue_v2',{term})
+  if(result.error?.code==='PGRST202')result=await client.rpc('search_catalogue',{term})
+  const rows=check(result).filter(catalogueFileKind)
   body.replaceChildren()
   if(!rows.length)return
   const label=document.createElement('h2')
   label.textContent=editionText('Available to download','Disponibles para descargar')
   body.append(label)
   for(const item of rows){
+   const kind=catalogueFileKind(item)
    const el=document.createElement('article')
    el.style.cssText='padding:14px 0;border-bottom:1px solid var(--rule)'
-   el.innerHTML='<strong translate="no">'+esc(item.title)+'</strong><div class="by" translate="no">'+esc(item.author)+'</div><p class="fine">'+esc(item.language_code.toUpperCase())+' · '+esc(item.format.toUpperCase())+' · '+Math.ceil(item.size_bytes/1024)+' KB</p>'
-   const own=books.find(b=>b.editionId===item.id)
+   el.innerHTML='<strong translate="no">'+esc(item.title)+'</strong><div class="by" translate="no">'+esc(item.author)+'</div><p class="fine">'+esc(catalogueEditionLabel(item,kind))+'</p>'
+   const own=books.find(b=>b.editionId===item.id||b.files?.some(f=>f.id===item.id))
    const btn=document.createElement('button')
    btn.className='action'
-   btn.textContent=own?.files?.some(f=>f.id===item.id)?editionText('Read','Leer'):own?editionText('Download again','Volver a descargar'):editionText('Download & add','Descargar y añadir')
+   const openLabel=item.format==='audiobook'?editionText('Listen','Escuchar'):editionText('Read','Leer')
+   btn.textContent=own?.files?.some(f=>f.id===item.id)?openLabel:own?editionText('Download again','Volver a descargar'):editionText('Download & add','Descargar y añadir')
    btn.onclick=()=>getEdition(item,btn,false)
    el.append(btn)
    if(item.format==='epub'){
@@ -811,7 +832,9 @@ async function findEditions(term){
 }
 async function getEdition(item,btn,preview){
  if(editionBusy||!user)return
- const owner=user.id,old=btn.textContent,id=item.id,kind=item.format
+ const kind=catalogueFileKind(item)
+ if(!kind||(preview&&kind!=='epub'))return
+ const owner=user.id,old=btn.textContent,id=item.id
  editionBusy=true
  btn.disabled=true
  btn.textContent=editionText('Opening…','Abriendo…')
@@ -822,9 +845,14 @@ async function getEdition(item,btn,preview){
    const signed=check(await client.functions.invoke('catalogue-download',{body:{id}}))
    const response=await fetch(signed.url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(120000)})
    if(!response.ok)throw Error()
-   const file=new File([await response.blob()],id+'.'+kind)
+   const blob=await response.blob()
+   const file=new File([blob],id+'.'+kind,{type:blob.type})
    if(file.size!==item.size_bytes)throw Error()
    local={id,kind,file,title:item.title,author:item.author,isbn:item.isbn||'',pages:item.pages||'',added:Date.now()}
+   if(item.format==='audiobook'){
+    local.durationSeconds=item.duration_seconds
+    local.narrator=item.narrator||''
+   }
   }
   if(kind==='epub'){
    const parsed=await parseEPUB(local.file)
@@ -835,13 +863,14 @@ async function getEdition(item,btn,preview){
     btn.replaceWith(p)
     return
    }
-  }else{
+  }else if(kind==='pdf'){
    const pdf=await loadPDF(local)
    local.pages=pdf.numPages
    await pdf.destroy()
   }
   if(user?.id!==owner||!btn.isConnected)return
-  const own=books.find(b=>b.editionId===id)||books.find(b=>!b.editionId&&(item.isbn&&b.isbn?String(b.isbn).replace(/[- ]/g,'')===item.isbn.replace(/[- ]/g,''):sameBook(b,item)))
+  const own=books.find(b=>b.editionId===id||b.files?.some(f=>f.id===id))||books.find(b=>
+   !b.editionId&&(item.isbn&&b.isbn?String(b.isbn).replace(/[- ]/g,'')===item.isbn.replace(/[- ]/g,''):sameBook(b,item)))
   if(own?.files?.some(f=>f.id===id)&&await disk('get',id))return openLocal(id)
   if(!await disk('get',id)){await disk('put',local);created=true}
   const entry=own?{...own}:{id:crypto.randomUUID(),title:item.title,author:item.author,status:'Want to read',rating:0,progress:0,quotes:'',review:''}
