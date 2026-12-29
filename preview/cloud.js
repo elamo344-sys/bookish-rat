@@ -1,3 +1,4 @@
+const friendListeners=new Set()
 let friendCache=null,friendRequest=null,friendTimer
 'use strict'
 const inviteFragment=/^#invite=([a-f0-9-]{36})$/i.exec(location.hash)
@@ -9,7 +10,7 @@ const inviteCode=()=>sessionStorage.getItem('iw-invite')
 const inviteText=(en,es)=>language==='es'?es:en
 const cfg=window.RAT_CONFIG
 const client=window.supabase&&cfg?.url&&cfg?.key?window.supabase.createClient(cfg.url,cfg.key):null
-let user=null,people=[],cloudBooks=[],accountProfile=null,loadingCloud=false,cloudTimer,revision=0
+let user=null,cloudBooks=[],accountProfile=null,loadingCloud=false,cloudTimer,revision=0
 const check=result=>{if(result.error)throw result.error;return result.data}
 const localKey='iw-edition-2'
 const defaultTone='Garnet'
@@ -41,8 +42,12 @@ async function refreshCloud(){
  if(loadingCloud||d.open||document.querySelector('main form:focus-within')||document.querySelector('main input:focus')){scheduleCloud();return}
  const before=revision
  try{
-  const fresh=await fetchLibrary()
+  const [fresh,profile]=await Promise.all([
+   fetchLibrary(),
+   tab==='Profile'?client.from('profiles').select('username,bio').eq('id',user.id).maybeSingle().then(check):undefined,
+  ])
   if(before!==revision||d.open||loadingCloud||document.querySelector('main :focus:is(input,textarea,select)'))return scheduleCloud()
+  if(profile!==undefined)accountProfile=profile
   books=data.books=fresh
   if(!['Reader','Friends'].includes(tab)&&!document.body.classList.contains('inReader'))render()
  }catch{notice(tr('Sync unavailable'))}
@@ -126,7 +131,7 @@ async function sessionStart(){
    cloudBooks=await fetchLibrary()
   }
  }
- for(const src of ['sessions.js','book-requests.js','preview.js','reader.js']){
+ for(const src of ['sessions.js','book-requests.js','preview.js','reader-view.js','reader.js']){
   await new Promise((ok,fail)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=fail;document.body.append(s)})
  }
  if(user){
@@ -147,40 +152,35 @@ async function sessionStart(){
   if(!accountProfile)go('Profile')
  }
 }
-async function auth(e){
- e.preventDefault()
- const form=e.target,credentials=Object.fromEntries(new FormData(form))
- const signup=e.submitter.value==='signup'
- e.submitter.disabled=true
- try{
-  if(signup){
-   const code=inviteCode()
-   if(!code||!check(await client.rpc('iw_invite_valid',{code})))throw Error(inviteText('This invitation is no longer available. Ask for a new link.','Esta invitación ya no está disponible. Pide otro enlace.'))
-   credentials.options={data:{iw_invitation:code},emailRedirectTo:location.origin+'/'}
-  }
-  const result=check(await (signup?client.auth.signUp(credentials):client.auth.signInWithPassword(credentials)))
-  if(signup){sessionStorage.removeItem("iw-invite");render()}
-  if(!result.session)alert(tr('Check your email to confirm your account, then sign in.'))
- }catch(err){alert(tr(err.message))}
- finally{e.submitter.disabled=false}
+async function authenticate(credentials, signup) {
+ if(signup){
+  const code=inviteCode()
+  if(!code||!await checkInvite(code))throw Error(inviteText('This invitation is no longer available. Ask for a new link.','Esta invitación ya no está disponible. Pide otro enlace.'))
+  credentials.options={data:{iw_invitation:code},emailRedirectTo:location.origin+'/'}
+ }
+ const result=check(await (signup?client.auth.signUp(credentials):client.auth.signInWithPassword(credentials)))
+ if(signup)sessionStorage.removeItem('iw-invite')
+ return result.session
+}
+async function signOutAccount(){
+ check(await client.auth.signOut({scope:'local'}))
 }
 async function logout(){
- try{check(await client.auth.signOut({scope:'local'}))}catch(err){alert(err.message)}
+ try{await signOutAccount()}catch(error){alert(error.message)}
 }
-async function profileSave(e){
- e.preventDefault()
- const values=Object.fromEntries(new FormData(e.target))
- await act(async()=>{
-  check(await client.from('profiles').upsert({id:user.id,...values}))
-  accountProfile=values;data.name=values.username;data.bio=values.bio;tab='Friends'
- })
+async function saveAccountProfile(values){
+ const firstProfile=!accountProfile
+ const profile={username:values.username.trim(),bio:values.bio}
+ check(await client.from('profiles').upsert({id:user.id,...profile}))
+ revision++
+ accountProfile=profile
+ data.name=profile.username;data.bio=profile.bio
+ invalidateFriends()
+ if(firstProfile)go('Friends')
+ else if(tab==='Profile')renderReactRoute()
 }
-function showAccount(){
- const area=document.createElement('section')
- area.className='account dashboardPanel'
- m.append(area)
- socialPage(area)
- if(user&&tab==="Profile")inviteAdmin(area)
+async function checkInvite(code){
+ return check(await client.rpc('iw_invite_valid',{code}))
 }
 sessionStart().catch(err=>{
  const main=document.querySelector('main')
@@ -190,6 +190,7 @@ sessionStart().catch(err=>{
 })
 async function loadFriends(){
  const id=user.id
+ if(friendCache?.id===id&&Date.now()-friendCache.time<15000)return friendCache
  if(friendRequest)return friendRequest
  const request=Promise.all([
   client.from('profiles').select('id,username,bio').neq('id',id),
@@ -207,68 +208,40 @@ function invalidateFriends(){
  if(friendCache)friendCache.time=0
  friendRequest=null
  clearTimeout(friendTimer)
- friendTimer=setTimeout(()=>{
-  const area=document.querySelector('main .account')
-  if(tab==='Friends'&&area)socialPage(area)
- },100)
+ friendTimer=setTimeout(()=>{for(const update of friendListeners)update()},100)
 }
-async function socialPage(m){if(!client){m.innerHTML='<h2>Reading society</h2><p>Cloud mode is not configured. See the setup guide. Local library mode remains available.</p>';return}if(!user){m.innerHTML=`<h2>Sign in to sync your library</h2><p class="fine">Guest books stay on this device. Signing in opens your existing library.</p><form onsubmit="auth(event)"><input name="email" type="email" placeholder="Email" required><input name="password" type="password" minlength="8" placeholder="Password" required><button class="action" name="mode" value="login">Sign in</button><button class="action" name="mode" value="signup" hidden disabled>Create account</button></form><p class="fine" role="status"></p>`;await checkInvitation(m);return}try{
- const showFriends=tab==='Friends'
- const profile=showFriends?accountProfile:check(await client.from('profiles').select('username,bio').eq('id',user.id).maybeSingle())
- if(!m.isConnected || tab!==(showFriends?'Friends':'Profile'))return
- accountProfile=profile
-if(!profile||tab==='Profile'){m.innerHTML=`<h2>Your public profile</h2><p class="fine">Your username, bio, books and reviews are public. Quotes are private.</p><form onsubmit="profileSave(event)"><input name="username" required pattern="[A-Za-z0-9_]{3,30}" placeholder="Username" value="${esc(profile?.username)}"><textarea name="bio" placeholder="Bio">${esc(profile?.bio)}</textarea><button class="action">Save profile</button></form><button onclick="logout()">Sign out</button>`;return}
- const cached=friendCache?.id===user.id?friendCache:null
- if(cached){
-  if(!m.querySelector('.grid'))drawFriends(m,cached)
-  if(Date.now()-cached.time<15000)return
- }else m.innerHTML='<h2>The reading society</h2><p class="fine" role="status">Loading…</p>'
- const result=await loadFriends()
- if(result&&m.isConnected&&tab==='Friends')drawFriends(m,result)
-}catch(e){
- if(!m.isConnected)return
- if(m.querySelector('.grid'))notice(tr('Sync unavailable'))
- else m.textContent=e.message
-}}
-function drawFriends(m,{listed,friends,recs}){
- const openLibrary=m.querySelector('#publicBooks')
-people=listed;m.innerHTML='<h2>The reading society</h2><div class="grid">'+people.map((p,i)=>{let f=friends.find(f=>f.sender===p.id||f.recipient===p.id);return `<article class="book"><h3>${esc(p.username)}</h3><p>${esc(p.bio)}</p><button onclick="viewPerson(${i})">Library & reviews</button> ${!f?`<button onclick="friend(${i},'send')">Add friend</button>`:f.accepted?`<button onclick="recommend(${i})">Recommend book</button>`:f.recipient===user.id?`<button onclick="friend(${i},'accept')">Accept request</button>`:'Request pending'} ${f?`<button onclick="friend(${i},'delete')">Remove / cancel</button>`:''}</article>`}).join('')+'</div><h2>Recommendations received</h2>'+recs.map(r=>`<article class="book"><h3>${esc(r.title)}</h3><p>${esc(r.message)}</p><small>From ${esc(people.find(p=>p.id===r.sender)?.username||'Reader')}</small></article>`).join('')+'<div id="publicBooks"></div>'
- if(openLibrary)m.querySelector('#publicBooks').replaceWith(openLibrary)
+function onFriendsChanged(update){
+ friendListeners.add(update)
+ return ()=>friendListeners.delete(update)
 }
-async function act(fn){try{await fn();invalidateFriends();render()}catch(e){alert(e.message)}}
-function friend(i,mode){act(async()=>{let p=people[i].id;if(mode==='send')check(await client.from('friendships').insert({recipient:p}));else if(mode==='accept')check(await client.from('friendships').update({accepted:true}).eq('sender',p).eq('recipient',user.id));else check(await client.from('friendships').delete().or(`and(sender.eq.${p},recipient.eq.${user.id}),and(sender.eq.${user.id},recipient.eq.${p})`))})}
-function recommend(i){let title=prompt(tr('Book title'));if(!title)return;let message=prompt(tr('Why do you recommend it?'))||'';act(async()=>check(await client.from('recommendations').insert({recipient:people[i].id,title,message})))}async function viewPerson(i){try{let p=people[i],rows=check(await client.rpc('public_library',{person:p.id}));$('#publicBooks').innerHTML=`<h2>${esc(p.username)}’s library</h2>`+rows.map(({data:b})=>`<article class="book"><h3>${esc(b.title)}</h3><p>${esc(b.author)} · ${esc(b.rating||'Unrated')}</p><p>${esc(b.review)}</p></article>`).join('')}catch(e){alert(e.message)}}
-
-
-async function checkInvitation(area){
- const t=inviteText,signup=area.querySelector('[value=signup]'),note=area.querySelector('[role=status]')
- signup.style.display='none'
- note.textContent=t('New members need an invitation link.','Para registrarte necesitas un enlace de invitación.')
- const code=inviteCode()
- if(!code)return
- try{
-  if(!check(await client.rpc('iw_invite_valid',{code}))){
-   note.textContent=t('Invitation expired, revoked or full. Ask for a new link.','La invitación ha caducado, se ha revocado o se ha agotado. Pide otro enlace.')
-   return
-  }
-  signup.hidden=signup.disabled=false;signup.style.display=''
-  signup.textContent=t('Create account','Crear cuenta')
-  area.querySelector('h2').textContent=t('Join Ink & Whiskers','Únete a Ink & Whiskers')
-  note.textContent=t('Verify your email after registering. Some invitations also require admin approval.','Confirma tu correo al registrarte. Algunas invitaciones también requieren aprobación.')
- }catch{note.textContent=t('Could not check the invitation. Refresh to retry.','No se pudo comprobar la invitación. Recarga la página.')}
+async function changeFriend(person, mode, relation){
+ const owner=user.id
+ if(mode==='send'){
+  check(await client.from('friendships').insert({recipient:person}))
+ }else if(mode==='accept'){
+  check(await client.from('friendships').update({accepted:true}).eq('sender',person).eq('recipient',owner))
+ }else if(mode==='delete'){
+  if(!relation||!(relation.sender===owner&&relation.recipient===person||relation.recipient===owner&&relation.sender===person))return
+  check(await client.from('friendships').delete().eq('sender',relation.sender).eq('recipient',relation.recipient))
+ }
+ invalidateFriends()
 }
-async function inviteAdmin(area){
- try{
-  const {data:allowed}=await client.functions.invoke('catalogue-upload',{body:{check:true}})
-  if(!allowed?.admin||!area.isConnected||tab!=='Profile')return
-  const panel=document.querySelector('.profileSettings')
-  if(!panel||panel.querySelector('.invites'))return
-  const box=document.createElement('div')
-  box.className='invites'
-  box.innerHTML=row(3,inviteText('Invitation links','Enlaces de invitación'),'')
-  box.firstChild.onclick=manageInvites
-  panel.append(box)
- }catch{}
+async function recommendBook(person,title,message){
+ check(await client.from('recommendations').insert({recipient:person,title,message}))
+ invalidateFriends()
+}
+async function publicLibrary(person){
+ return check(await client.rpc('public_library',{person}))
+}
+async function loadProfileAdmin(){
+ const [catalogue,requests]=await Promise.allSettled([
+  client.functions.invoke('catalogue-upload',{body:{check:true}}),
+  client.rpc('iw_can_review_book_requests'),
+ ])
+ return {
+  catalogue:catalogue.status==='fulfilled'?catalogue.value.data:null,
+  requests:requests.status==='fulfilled'&&requests.value.data===true,
+ }
 }
 function manageInvites(){
  const t=inviteText,heading=t('Invitation links','Enlaces de invitación')

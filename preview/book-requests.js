@@ -67,15 +67,6 @@ function openCatalogueBookRequest(book={}){
  void checkFormats()
 }
 
-async function showBookRequestAdmin(panel){
- try{
-  const allowed=check(await client.rpc('iw_can_review_book_requests'));
-  if(!allowed||!panel.isConnected||panel.querySelector('[data-request-inbox]'))return;
-  panel.insertAdjacentHTML('beforeend',row(11,'Book requests','openBookRequestInbox()'));
-  panel.lastElementChild.dataset.requestInbox='';
- }catch{}
-}
-
 function openBookRequestInbox(){
  modal('Book requests','<p role="status" data-request-status></p><div data-request-list></div>');
  const status=d.querySelector('[data-request-status]'),list=d.querySelector('[data-request-list]');

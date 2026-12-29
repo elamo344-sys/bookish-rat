@@ -273,6 +273,17 @@ Username|Nombre de usuario
 Bio|Biografía
 Save profile|Guardar perfil
 Sign out|Cerrar sesión
+New members need an invitation link.|Para registrarte necesitas un enlace de invitación.
+Verify your email after registering. Some invitations also require admin approval.|Confirma tu correo al registrarte. Algunas invitaciones también requieren aprobación.
+Invitation expired, revoked or full. Ask for a new link.|La invitación ha caducado, se ha revocado o se ha agotado. Pide otro enlace.
+Could not check the invitation. Refresh to retry.|No se pudo comprobar la invitación. Recarga la página.
+Join Ink & Whiskers|Únete a Ink & Whiskers
+Profile saved|Perfil guardado
+Invitation links|Enlaces de invitación
+Upload to catalogue|Subir al catálogo
+Bulk upload|Subir varios libros
+Send recommendation|Enviar recomendación
+Recommendation sent|Recomendación enviada
 The reading society|Club de lectura
 Library & reviews|Biblioteca y reseñas
 Add friend|Añadir amigo
@@ -370,7 +381,7 @@ function localize(root){
  if(!root?.isConnected)return
  if(root.nodeType===3){
   const el=root.parentElement
-  if(!el||el.closest('script,style,textarea,.prose,blockquote,.tile,.by,.cover,.display,.openTitle,datalist,[translate=no],.account article h3,.account article p,.quote button.link,.chapterRail,footer button:not([onclick])'))return
+  if(!el||el.closest('[data-react-library],[data-react-reader],[data-react-route],script,style,textarea,.prose,blockquote,.tile,.by,.cover,.display,.openTitle,datalist,[translate=no],.account article h3,.account article p,.quote button.link,.chapterRail,footer button:not([onclick])'))return
   const old=originals.get(root)
   const raw=old?.shown===root.data?old.raw:root.data
   const src=raw.trim()
@@ -391,7 +402,7 @@ function localize(root){
   }
   return
  }
- if(root.nodeType!==1)return
+ if(root.nodeType!==1||root.closest('[data-react-library],[data-react-reader],[data-react-route]'))return
  if(root.matches('h1')&&root.querySelector('i'))root.querySelector('i').dataset.word??=root.querySelector('i').textContent
  for(const attr of ['placeholder','aria-label']){
   if(!root.hasAttribute(attr)||root.id==='language')continue
@@ -414,7 +425,8 @@ function switchLanguage(){
  localStorage.setItem('iw-language',language)
  applyLanguage()
  if(typeof tab!=='undefined')document.title='Ink & Whiskers · '+tr(tab==='Home'?'Reading room':tab)
- if(typeof render==='function'&&!document.querySelector('dialog[open],main form:focus-within')&&tab==='Home')render()
+ if(typeof current!=='undefined'&&current)renderReaderView(current)
+ if(typeof render==='function'&&!document.querySelector('dialog[open],main form:focus-within')&&['Home','Library','Reader','Bookshelves','Journal','Statistics','Profile','Friends'].includes(tab))render()
 }
 document.querySelector('#language').onclick=switchLanguage
 applyLanguage()
