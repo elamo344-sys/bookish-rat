@@ -36,10 +36,35 @@ Add a book first|Añade un libro primero
 Set goal|Guardar objetivo
 Shelf:|Estantería:
 Add|Añadir
-Searching Open Library…|Buscando en Open Library…
-Search results|Resultados de búsqueda
+Searching Apple Books…|Buscando en Apple Books…
+Apple Books results|Resultados de Apple Books
+Request a book|Solicitar un libro
+Ask an admin|Solicitar al administrador
+Format|Formato
+Audiobook|Audiolibro
+Send request|Enviar solicitud
+Both formats are already in the catalogue.|Los dos formatos ya están en el catálogo.
+EPUB is already in the catalogue.|El EPUB ya está en el catálogo.
+Audiobook is already in the catalogue.|El audiolibro ya está en el catálogo.
+Enter a title and author.|Introduce un título y un autor.
+Sending request…|Enviando solicitud…
+That format is already in the catalogue.|Ese formato ya está en el catálogo.
+Request sent to the admins.|Solicitud enviada a los administradores.
+You already requested this format.|Ya has solicitado este formato.
+Could not send the request. Try again.|No se pudo enviar la solicitud. Inténtalo de nuevo.
+Book requests|Solicitudes de libros
+No pending book requests.|No hay solicitudes de libros pendientes.
+Mark reviewed|Marcar como revisada
+Could not load book requests.|No se pudieron cargar las solicitudes de libros.
+Could not update the request. Try again.|No se pudo actualizar la solicitud. Inténtalo de nuevo.
+Checking Open Library for cover and series…|Buscando la portada y la serie en Open Library…
+Open Library filled in available details.|Open Library ha rellenado los datos disponibles.
+No exact match found in Open Library.|No se ha encontrado una coincidencia exacta en Open Library.
+Multiple Open Library records matched. You can enter a cover URL.|Hay varias coincidencias en Open Library. Puedes introducir la URL de una portada.
+Open Library details are unavailable.|Los datos de Open Library no están disponibles.
+Open Library has no cover or series to add for this match.|Open Library no tiene portada ni serie que añadir para este libro.
 No matches found. Try the author’s name or ISBN.|Sin resultados. Prueba con el nombre del autor o el ISBN.
-Open Library is unavailable. Try again or add the book by hand.|Open Library no está disponible. Inténtalo de nuevo o añade el libro manualmente.
+Apple Books is unavailable. Try again or add the book by hand.|Apple Books no está disponible. Inténtalo de nuevo o añade el libro manualmente.
 Book settings|Ajustes del libro
 Go to page|Ir a la página
 Bookmarks & passages|Marcadores y citas
@@ -67,6 +92,7 @@ Library|Biblioteca
 Reader|Lectura
 Friends|Amigos
 Bookshelves|Estanterías
+Shelves|Estanterías
 Series|Series
 Quotes|Citas
 Journal|Diario
@@ -78,6 +104,7 @@ This removes the note from this device.|Se eliminará esta nota del dispositivo.
 Notes|Notas
 Reviews|Reseñas
 History|Historial
+Progress history|Historial de progreso
 Only on this device|Solo en este dispositivo
 Public reviews|Reseñas públicas
 New note|Nueva nota
@@ -96,6 +123,34 @@ Appearance|Apariencia
 Add book|Añadir libro
 Guest · Sign in|Iniciar sesión
 Reading room|Sala de lectura
+In progress|En curso
+Open Reader|Abrir el lector
+Library page|Página en la biblioteca
+Progress saved on this device|Progreso guardado en este dispositivo
+Position saved on this device|Posición guardada en este dispositivo
+Progress synced to your library|Progreso sincronizado con tu biblioteca
+Waiting to sync|Pendiente de sincronizar
+Could not save reading progress|No se pudo guardar el progreso de lectura
+Complete details|Completar detalles
+Looking for missing book details…|Buscando los detalles que faltan…
+Save selected details|Guardar los detalles seleccionados
+Back to book|Volver al libro
+This book already has details for every field.|Este libro ya tiene todos los campos completos.
+Add an author or ISBN in Edit book to look up this title.|Añade un autor o ISBN en Editar libro para buscar este título.
+Book details are temporarily unavailable.|Los detalles del libro no están disponibles en este momento.
+The catalogues have no additional details for this book.|Los catálogos no tienen más detalles sobre este libro.
+No reliable match found. Check the title, author or ISBN.|No se encontró una coincidencia fiable. Comprueba el título, el autor o el ISBN.
+Choose which missing details to save.|Elige qué detalles quieres guardar.
+Open Library estimate|Estimación de Open Library
+Page count|Número de páginas
+Cover|Portada
+Try again|Volver a intentar
+Choose a detail that is still missing.|Elige un detalle que aún falte.
+Ink & Whiskers home|Inicio de Ink & Whiskers
+Saved quote|Cita guardada
+Add a book to track what you read.|Añade un libro para registrar tus lecturas.
+Books marked Want to read will appear here.|Aquí aparecerán los libros marcados como Pendiente.
+Your books|Tus libros
 Reading|Leyendo
 Now reading|En curso
 Update progress|Actualizar progreso
@@ -107,6 +162,7 @@ My|Mi
 library|biblioteca
 Reader & downloads|Lectura y descargas
 Search library|Buscar en la biblioteca
+Search your library|Buscar en tu biblioteca
 Search title, author or genre|Buscar por título, autor o género
 Reading status|Estado de lectura
 Sort library|Ordenar biblioteca
@@ -135,6 +191,7 @@ Current page|¿En qué página estás?
 Save progress|Guardar progreso
 Reading room colours|Tema de la aplicación
 Forest|Bosque
+Garnet|Granate
 Parchment|Pergamino
 Walnut|Nogal
 Midnight|Medianoche
@@ -142,7 +199,10 @@ Burgundy|Burdeos
 Lavender|Lavanda
 Black|Negro
 Saved in this browser.|El tema se guarda en este navegador.
-Search Open Library|Buscar en Open Library
+Search Apple Books|Buscar en Apple Books
+Search Apple Books and downloads|Buscar en Apple Books y en el catálogo de descargas
+Search|Buscar
+Reading statistics|Estadísticas de lectura
 Title, author or ISBN|Título, autor o ISBN
 Add manually|Añadir manualmente
 ‹ Back to search|‹ Volver a la búsqueda
@@ -213,6 +273,17 @@ Username|Nombre de usuario
 Bio|Biografía
 Save profile|Guardar perfil
 Sign out|Cerrar sesión
+New members need an invitation link.|Para registrarte necesitas un enlace de invitación.
+Verify your email after registering. Some invitations also require admin approval.|Confirma tu correo al registrarte. Algunas invitaciones también requieren aprobación.
+Invitation expired, revoked or full. Ask for a new link.|La invitación ha caducado, se ha revocado o se ha agotado. Pide otro enlace.
+Could not check the invitation. Refresh to retry.|No se pudo comprobar la invitación. Recarga la página.
+Join Ink & Whiskers|Únete a Ink & Whiskers
+Profile saved|Perfil guardado
+Invitation links|Enlaces de invitación
+Upload to catalogue|Subir al catálogo
+Bulk upload|Subir varios libros
+Send recommendation|Enviar recomendación
+Recommendation sent|Recomendación enviada
 The reading society|Club de lectura
 Library & reviews|Biblioteca y reseñas
 Add friend|Añadir amigo
@@ -268,10 +339,37 @@ Library details|Detalles del libro
 Continue reading|Seguir leyendo
 Continue listening|Seguir escuchando
 Searching…|Buscando…
+Reading sessions|Sesiones de lectura
+Continue reading session|Continuar la sesión de lectura
+Discard unsaved changes?|¿Descartar los cambios sin guardar?
+Keep editing|Seguir editando
+Discard changes|Descartar cambios
+Start timer|Iniciar cronómetro
+Pause timer|Pausar cronómetro
+Resume timer|Reanudar cronómetro
+Finish session|Terminar sesión
+Discard timer|Descartar cronómetro
+Log a session manually|Registrar una sesión manualmente
+Duration in minutes|Duración en minutos
+Ending page|Página final
+Save session|Guardar sesión
+Session history|Historial de sesiones
+No reading sessions yet.|Todavía no hay sesiones de lectura.
+Could not load session history.|No se pudo cargar el historial de sesiones.
+Session saved.|Sesión guardada.
+Could not save the session. Retry to use the same details.|No se pudo guardar la sesión. Vuelve a intentarlo con los mismos datos.
+An unsaved session needs your attention.|Tienes una sesión pendiente de guardar.
+Discard unsaved session|Descartar sesión pendiente
+A timer is already active for another book.|Ya hay un cronómetro activo para otro libro.
+Could not access the session draft on this device.|No se pudo acceder al borrador de la sesión en este dispositivo.
+Timed session|Sesión cronometrada
+Manual session|Sesión manual
 A book arrives at a button shop, sixty years after the library closed. The borrower is waiting under the floorboards.|Un libro llega a una tienda de botones sesenta años después del cierre de la biblioteca. Quien lo pidió prestado espera bajo las tablas del suelo.`.split('\n').map(line=>line.split('|')))
 function tr(s){
  if(language!=='es')return s
  if(Object.hasOwn(spanish,s))return spanish[s]
+ if(/^Resume listening · /.test(s))return s.replace('Resume listening · ','Seguir escuchando · ')
+ if(/^Resume · Page \d+ of \d+$/.test(s))return s.replace('Resume · Page ','Continuar · Página ').replace(' of ',' de ')
  if(/^Current page of \d+$/.test(s))return 'Página actual (de '+s.split(' ').pop()+')'
  if(/^Searching Open Library for /.test(s))return s.replace('Searching Open Library for ','Buscando en Open Library: ').replace('” by ','”, de ')
  if(/^\d+ of \d+ books finished$/.test(s))return s.replace(' of ',' de ').replace(' books finished',' libros leídos')
@@ -283,7 +381,7 @@ function localize(root){
  if(!root?.isConnected)return
  if(root.nodeType===3){
   const el=root.parentElement
-  if(!el||el.closest('script,style,textarea,.prose,blockquote,.tile,.by,.cover,.display,.openTitle,datalist,[translate=no],.account article h3,.account article p,.quote button.link,.chapterRail,footer button:not([onclick])'))return
+  if(!el||el.closest('[data-react-library],[data-react-reader],[data-react-route],script,style,textarea,.prose,blockquote,.tile,.by,.cover,.display,.openTitle,datalist,[translate=no],.account article h3,.account article p,.quote button.link,.chapterRail,footer button:not([onclick])'))return
   const old=originals.get(root)
   const raw=old?.shown===root.data?old.raw:root.data
   const src=raw.trim()
@@ -304,7 +402,7 @@ function localize(root){
   }
   return
  }
- if(root.nodeType!==1)return
+ if(root.nodeType!==1||root.closest('[data-react-library],[data-react-reader],[data-react-route]'))return
  if(root.matches('h1')&&root.querySelector('i'))root.querySelector('i').dataset.word??=root.querySelector('i').textContent
  for(const attr of ['placeholder','aria-label']){
   if(!root.hasAttribute(attr)||root.id==='language')continue
@@ -327,7 +425,8 @@ function switchLanguage(){
  localStorage.setItem('iw-language',language)
  applyLanguage()
  if(typeof tab!=='undefined')document.title='Ink & Whiskers · '+tr(tab==='Home'?'Reading room':tab)
- if(typeof render==='function'&&!document.querySelector('dialog[open],main form:focus-within')&&tab==='Home')render()
+ if(typeof current!=='undefined'&&current)renderReaderView(current)
+ if(typeof render==='function'&&!document.querySelector('dialog[open],main form:focus-within')&&['Home','Library','Reader','Bookshelves','Journal','Statistics','Profile','Friends'].includes(tab))render()
 }
 document.querySelector('#language').onclick=switchLanguage
 applyLanguage()

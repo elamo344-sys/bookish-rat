@@ -1,8 +1,9 @@
-.readerLink{margin:0 0 18px;padding:10px 0;color:var(--gold)}
 .import{width:100%;margin-bottom:5px}
 #readingDesk a{color:var(--gold);text-underline-offset:4px}
 .localBook{display:flex;align-items:center;gap:16px;margin:18px 0}
 .localBook>div{min-width:0;flex:1}
+.localBook>.cover,.localBook>.plate{width:clamp(62px,17vw,86px);flex-shrink:0}
+.localBook>.icon{flex-shrink:0}
 .plate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;width:86px;aspect-ratio:.69;background:#59333a;color:#f4d396;outline:1px solid #e6c69088;outline-offset:-6px;box-shadow:2px 6px 12px #0003}
 .plate small{color:inherit}.plate.story{background:#e8d6ac;color:#47382b}.plate img{width:80%;mix-blend-mode:multiply}.localBook .meter{margin-bottom:0}
 .openTitle{font:23px var(--serif);line-height:1.15;display:block;min-height:32px;margin-bottom:4px}
@@ -31,23 +32,17 @@
  .wide{display:inline}
  header .tools{gap:20px}
  header .tools button{display:flex;align-items:center;gap:8px;width:auto;min-width:44px;font-size:14px}
- header #add{background:var(--gold);color:var(--paper);padding:10px 19px;border-radius:4px;font-weight:600}
+ header #add{background:var(--gold);color:var(--paper);padding:10px 19px;border-radius:8px;font-weight:600}
  nav button{padding-left:14px;border-left:2px solid transparent}
  nav button.active{border-left-color:var(--gold)}
- nav button:nth-child(4),nav button:nth-child(9){border-top:1px solid var(--rule);margin-top:8px;padding-top:8px;min-height:58px}
  main{min-width:0;padding:0 clamp(28px,3.8vw,60px) 36px}
- main[data-view=Library]>.readerLink,main[data-view=Library]>.linkedReader{display:none}
  .libraryTools{display:grid;grid-template-columns:minmax(180px,1fr) minmax(320px,47%);gap:15px;margin-bottom:26px}
  .libraryTools .bar{margin:0}.libraryTools .bar select{height:48px}
  #results .grid{grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:32px 24px}
  #results .entry{display:grid;grid-template-columns:60px 1fr auto}
  #results .entry .cover{width:55px}
- main[data-view=Home] .linkedReader{display:grid;grid-template-columns:170px 1fr;align-items:center;padding:12px 0;border-top:1px solid var(--rule)}
- main[data-view=Home] .linkedReader>.line{align-items:flex-start;flex-direction:column}
  .linkedReader .localBook{margin:0}.linkedReader .meter{max-width:380px}
  .mast{margin:24px 0 33px}
- .home .quote{margin-top:15px;padding-top:30px}
- .home .reading{align-self:start}
  main[data-view=Statistics] .figures{grid-template-columns:repeat(4,1fr);margin:30px 0}
  main[data-view=Statistics] .figures b{font-size:41px}
  main[data-view=Journal]>div.row{max-width:650px}
@@ -59,15 +54,6 @@
  #bookform{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
  #bookform>details,#bookform>.sticky,#bookform>label:last-of-type{grid-column:1/-1}
  #found .entry{gap:20px}
- #readingDesk{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,32%);gap:0 36px}
- #readingDesk .mast,#readingDesk #deviceList,#readingDesk #fileStatus{grid-column:1/-1}
- #readingDesk .import{justify-self:start;align-self:start}
- #readingDesk>.fine{margin:0}
- #deviceList{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,32%);gap:0 36px}
- #deviceList>.section:not(.sources){grid-column:1;grid-row:span 2}
- #deviceList>.sources,#deviceList>.fine{grid-column:2}
- #deviceList>.sources{grid-row:1;align-self:start}
- #deviceList>.fine{grid-row:2;margin:0}
  #deviceList .localBook{border-bottom:1px solid var(--rule);padding-bottom:18px}
  #readerPane.hasRail:not([hidden]){grid-template-columns:clamp(210px,23vw,300px) minmax(0,1fr);max-width:1350px;margin:auto}
  .hasRail .chapterRail{display:block;position:relative;grid-row:1/4;grid-column:1;border-right:1px solid var(--rule);padding:36px 22px;overflow:auto}
@@ -76,16 +62,14 @@
  #readerPane .chapterRail button{display:block;padding:12px 0;color:var(--soft);width:100%;border-bottom:1px solid var(--rule);line-height:1.45}
  #readerPane .chapterRail button[aria-current],#readerPane .chapterRail button:hover{color:var(--gold);font-weight:600}
  #leaf .prose{padding-top:46px;max-width:32em}
- #readFoot{display:flex;gap:24px;align-items:center}
+ #readFoot{display:flex;flex-wrap:wrap;gap:0 24px;align-items:center}
  #readFoot .line{flex:1}
  #readFoot .controls{border:none}
 }
-@media(min-width:1050px) and (max-width:1149px){.home{display:grid;grid-template-columns:1.2fr 1fr;gap:22px}.home .reading{grid-template-columns:38% 1fr;gap:18px;margin:0}.home .section{padding:0;border:none}.home .quote{grid-column:1/-1}.home .grid{gap:12px}}
 header svg.seal{background:none}
 .localStory{background:#e8d6ac;color:#47382b;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:5%;gap:8px;font:italic clamp(13px,3vw,20px)/1.1 var(--serif)}
 .localStory img{width:85%;mix-blend-mode:multiply}
 .deviceLabel{margin-top:5px;font-size:9px;letter-spacing:1px}
-.detailsLink{margin-inline-start:10px}
 .linkedAction{margin:0 6px 12px 0}
 #googleBooks{color:var(--gold);font-size:13px;text-underline-offset:4px}
 #bookMatches .entry{justify-content:space-between}
@@ -122,7 +106,6 @@ header svg.seal{background:none}
 html[lang=es] nav button{min-width:0}
 @media(max-width:500px){
  header .tools button{width:34px}
- header .brand{font-size:clamp(16px,5vw,22px);white-space:normal;line-height:1.1}
  header{gap:4px}
  html[lang=es] nav button{font-size:11px}
 }
@@ -134,43 +117,70 @@ header #profileButton[aria-current]{background:var(--tint);box-shadow:inset 0 0 
 @media(min-width:900px){header #profileButton{padding-inline:10px}}
 @media(max-width:500px){header #add{min-width:40px}}
 
-/* Netlify adds a fixed 64px badge frame on hosted pages. */
-body:has(#nl-badge-frame){--badge-space:64px}
-body:has(#nl-badge-frame) #readFoot{padding-bottom:max(var(--badge-space),env(safe-area-inset-bottom))}
-@media(max-width:899px){
- body:has(#nl-badge-frame) nav{padding-bottom:calc(11px + max(var(--badge-space),env(safe-area-inset-bottom)))}
- body:has(#nl-badge-frame) main{padding-bottom:calc(105px + max(var(--badge-space),env(safe-area-inset-bottom)))}
- body:has(#nl-badge-frame) #toast{bottom:calc(88px + max(var(--badge-space),env(safe-area-inset-bottom)))}
- html:has(#nl-badge-frame){scroll-padding-bottom:calc(80px + max(64px,env(safe-area-inset-bottom)))}
-}
-@media(min-width:900px){
- body:has(#nl-badge-frame) main{padding-bottom:84px}
-}
-.libraryAdd{scroll-margin-top:114px;margin:12px 0 16px;border-block:1px solid var(--rule);padding:4px 0}
-.libraryAdd summary{display:flex;align-items:center;color:var(--gold);gap:10px;cursor:pointer;min-height:44px}
+.libraryAdd{margin:0 0 18px;border:1px solid var(--rule);border-radius:12px;padding:0 16px;background:var(--tint)}
+.libraryAdd summary{display:flex;align-items:center;color:var(--gold);gap:10px;cursor:pointer;min-height:54px}
 .libraryAdd summary::-webkit-details-marker{display:none}
 .libraryAdd[open] summary svg{transform:rotate(45deg)}
+.libraryAdd[open]{padding-bottom:12px}
+.libraryAdd .findBook{grid-template-columns:minmax(0,1fr) auto;max-width:640px;margin:0 0 6px}
+.libraryAdd .findBook label{grid-column:1/-1;margin:0}
+.libraryAdd .findBook input{background:var(--paper)}
 .libraryAdd #found{max-height:42dvh;overflow:auto}
-main .shelfViews{gap:4px;display:flex;flex-wrap:wrap}
-main .shelfViews button{padding:0 8px;min-height:44px}
+.libraryCollection>.line{margin-bottom:12px}
+.emptyLibrary{border:1px solid var(--rule);border-radius:12px;padding:18px}
+.readingDashboard{display:grid;align-items:start;gap:18px;margin-bottom:24px}
+.dashboardPanel{background:var(--tint);border:1px solid var(--rule);border-radius:12px;padding:clamp(14px,2.4vw,24px)}
+.dashboardPanel h2{font-size:clamp(22px,3vw,28px)}
+.nextPanel .grid{grid-template-columns:repeat(3,minmax(0,118px))}
+.trackingCard{grid-template-columns:clamp(55px,17vw,84px) minmax(0,1fr);align-items:start;gap:16px;margin:16px 0 0}
+.trackingCard[hidden]{display:none}
+.trackingCard+.trackingCard{padding-top:0;border-top:0}
+.trackingCard:not([hidden])~.trackingCard{padding-top:16px;border-top:1px solid var(--rule)}
+.trackingCard .plain{font-size:clamp(12px,3vw,15px);line-height:1.16;overflow-wrap:break-word}
+.trackingCard .display{font-size:clamp(21px,4vw,28px);margin-top:0}
+.trackingCard .nums{margin-top:10px}
+.readingProgressActions .link{min-height:44px}
+#homeResume:not(:empty){display:grid;gap:18px;margin-bottom:18px}
+.resumePanel .localBook{align-items:flex-start;margin:12px 0 0;gap:clamp(9px,2vw,18px)}
+.resumePanel .localBook>.cover,.resumePanel .localBook>.plate{width:clamp(64px,18vw,100px);flex-shrink:0}
+.resumePanel .localBook>.icon{flex-shrink:0;width:32px}
+.resumePanel .localBook .meter{margin:8px 0 10px}
+.resumePanel .nums{margin:0 0 8px}
+.resumePanel .resumeLinks{gap:6px;margin-top:8px}
+.resumePanel .action{padding:8px 12px}
+.readerFormat{margin-top:5px}
+.listen>.cover{width:135px;margin:0 auto 28px}
+.dashboardPanel .link{min-height:44px}
+.journalStatistics{margin-top:18px;border-top:1px solid var(--rule)}
+.journalContents input,.libraryCollection input,.libraryCollection select,.account input,.account textarea{background:var(--paper)}
+#readingDesk,.statsGoal,.profileSettings,#shelfView{margin-bottom:18px}
+#readingDesk,.account,.profileSettings{max-width:none}
+main .account{margin:0 0 18px}
+.profileSettings .menu{border:0;padding:0}
+.readerImport p:last-child:empty{display:none}
+#deviceList:not(:empty),#shelfView .dashboardPanel+.dashboardPanel,#shelfView>.menu+.dashboardPanel{margin-top:18px}
+.readerProgressMeta{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px;flex-basis:100%;color:var(--soft);font-size:12px;padding:4px 0}
+.readerProgressMeta span:empty{display:none}
+.completionChoices{display:grid;gap:8px;margin:12px 0}
+.completionChoice{display:flex;gap:12px;align-items:flex-start;margin:0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}
+.completionChoice input{width:18px;height:18px;min-height:0;margin:3px 0 0;flex-shrink:0;accent-color:var(--gold)}
+.completionChoice>span{display:grid;gap:4px;min-width:0}
+.completionChoice .cover{width:74px}
+.completionPanel button[hidden]{display:none}
+@media(min-width:1050px){
+ #homeResume:has(.resumePanel + .resumePanel){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .readingDashboard:has(#homeTracking:not([hidden])){grid-template-columns:1.2fr 1fr}
+ .readingDashboard>.quote{grid-column:1/-1}
+}
 .journalEntry{border-bottom:1px solid var(--rule);padding:20px 0;overflow-wrap:anywhere}
 .journalEntry .display{display:block;font-size:22px;margin-top:8px}
 .journalEntry p{white-space:pre-wrap;line-height:1.55}
-.journalTools button{min-height:44px}
-@media(max-width:480px){main .shelfViews button{padding:0 4px;font-size:14px}main .shelfViews{justify-content:space-between}}
+.journalContents>.row{margin-bottom:14px}
+.journalTools:not(:empty){gap:8px;flex-wrap:wrap;margin-bottom:12px}
 header #friendButton{display:none}
 @media(max-width:899px){
  nav .desktopFriends{display:none}
- nav .shelfNav{flex:1.28}
  header #friendButton{display:inline-flex;align-items:center;justify-content:center;width:40px;height:44px}
  header #friendButton[aria-current]{background:var(--tint);box-shadow:inset 0 0 0 1px var(--rule);border-radius:8px}
  header .tools{flex-shrink:0}
-}
-@media(max-width:399px){
- header .brand{display:block;white-space:normal;line-height:1.03;max-width:5em}
- header .brand i::after{content:"";display:block}
-}
-@media(max-width:345px){
- header .brand{font-size:15px}
- nav .shelfNav{flex:1.38}
 }

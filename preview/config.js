@@ -1,4 +1,5 @@
+// Isolated development preview.
 window.RAT_CONFIG = {
-    url: "https://dgfimhaeemkjyiwxpryb.supabase.co",
-    key: "sb_publishable__of-fgme7TxisDMTiPHgcg_hLLw3HUX"
-};
+  url: 'https://nnwlptqtiewbmyblthyw.supabase.co',
+  key: 'sb_publishable_zj20D--dgIE8eqcNsfjbcA_teCWI58d',
+}

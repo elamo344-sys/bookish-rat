@@ -1,0 +1,15 @@
+{
+  "name": "react-library",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "esbuild preview/react-views.jsx --bundle --minify --legal-comments=inline --define:process.env.NODE_ENV=\"'production'\" --outfile=preview/react-views.js"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}
