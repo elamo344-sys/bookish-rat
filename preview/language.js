@@ -38,6 +38,10 @@ Shelf:|Estantería:
 Add|Añadir
 Searching Apple Books…|Buscando en Apple Books…
 Apple Books results|Resultados de Apple Books
+English and Spanish editions|Ediciones en inglés y español
+English|Inglés
+Spanish|Español
+View on Apple Books|Ver en Apple Books
 Request a book|Solicitar un libro
 Ask an admin|Solicitar al administrador
 Format|Formato

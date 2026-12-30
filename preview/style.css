@@ -115,8 +115,10 @@ dialog .sticky{bottom:0;z-index:2;padding-bottom:max(12px,env(safe-area-inset-bo
 .catalogueEdition{display:grid;grid-template-columns:clamp(54px,10vw,76px) minmax(0,1fr);align-items:start;gap:14px;padding:14px 0;border-bottom:1px solid var(--rule)}
 .catalogueEdition .row{flex-wrap:wrap;gap:8px 12px}
 .bookSearchResult .entry{flex:1;min-width:0}
-.bookSearchResult>.link{min-height:44px;flex-shrink:0}
+.bookSearchActions{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0}
+.bookSearchActions>.link{min-height:44px;display:inline-flex;align-items:center}
 @media(max-width:440px){.bookSearchResult{flex-wrap:wrap;justify-content:flex-end;gap:0}.bookSearchResult .entry{flex-basis:100%}}
+@media(max-width:440px){.bookSearchActions{flex-direction:row;gap:12px}}
 .bookActions{display:flex;flex-wrap:wrap;gap:8px;border-block:1px solid var(--rule);margin-bottom:18px;padding:10px 0}
 .bookActions button{min-height:44px}
 .readingProgressActions{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
