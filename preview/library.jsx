@@ -73,6 +73,14 @@ function BookCollection({ books, actions, t, filters, setFilters, view, setView 
   </section>
 }
 
+function CatalogueCover({ title, url }) {
+  const [failed, setFailed] = useState(false)
+  return url && !failed
+    ? <img className="cover" alt="" src={url} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+        onError={() => setFailed(true)} />
+    : <Cover book={{ title }} sampleIndex={-1} />
+}
+
 function CatalogueResults({ catalogue, actions, t, openEdition, busy, previews }) {
   return <div id="editionResults" aria-live="polite">
     {catalogue.state === 'loading' && <p>{t('Searching catalogue…', true)}</p>}
@@ -83,15 +91,20 @@ function CatalogueResults({ catalogue, actions, t, openEdition, busy, previews }
         const own = actions.books.find(book => book.editionId === item.id || book.files?.some(file => file.id === item.id))
         const onDevice = own?.files?.some(file => file.id === item.id)
         const label = onDevice ? (item.format === 'audiobook' ? 'Listen' : 'Read') : own ? 'Download again' : 'Download & add'
-        return <article key={item.id} style={{ padding: '14px 0', borderBottom: '1px solid var(--rule)' }}>
-          <strong translate="no">{item.title}</strong><div className="by" translate="no">{item.author}</div>
-          <p className="fine">{actions.editionLabel(item)}</p>
-          <button type="button" className="action" disabled={Boolean(busy)} onClick={() => openEdition(item, false)}>
-            {t(busy === item.id ? 'Opening…' : label, true)}
-          </button>
-          {item.format === 'epub' && (previews[item.id] ? <p translate="no">{previews[item.id]}</p> :
-            <button type="button" className="link" style={{ marginLeft: 12 }} disabled={Boolean(busy)}
-              onClick={() => openEdition(item, true)}>{t(busy === item.id + ':preview' ? 'Opening…' : 'Preview', true)}</button>)}
+        return <article key={item.id} className="catalogueEdition">
+          <CatalogueCover key={item.cover_url} title={item.title} url={item.cover_url} />
+          <div>
+            <strong translate="no">{item.title}</strong><div className="by" translate="no">{item.author}</div>
+            <p className="fine">{actions.editionLabel(item)}</p>
+            <div className="row">
+              <button type="button" className="action" disabled={Boolean(busy)} onClick={() => openEdition(item, false)}>
+                {t(busy === item.id ? 'Opening…' : label, true)}
+              </button>
+              {item.format === 'epub' && !previews[item.id] && <button type="button" className="link" disabled={Boolean(busy)}
+                onClick={() => openEdition(item, true)}>{t(busy === item.id + ':preview' ? 'Opening…' : 'Preview', true)}</button>}
+            </div>
+            {previews[item.id] && <p translate="no">{previews[item.id]}</p>}
+          </div>
         </article>
       })}
     </section>}
