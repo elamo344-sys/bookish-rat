@@ -178,6 +178,16 @@ main .account{margin:0 0 18px}
 .journalContents>.row{margin-bottom:14px}
 .journalTools:not(:empty){gap:8px;flex-wrap:wrap;margin-bottom:12px}
 header #friendButton{display:none}
+header #notificationsButton{position:relative;display:inline-flex;align-items:center;justify-content:center}
+header #notificationsButton[hidden]{display:none}
+#notificationsButton span{position:absolute;top:3px;right:0;min-width:17px;padding:1px 3px;border-radius:12px;background:var(--gold);color:var(--paper);font-size:10px;font-weight:700;line-height:15px;text-align:center}
+.notificationInbox ul{list-style:none;padding:0;margin:8px 0}
+.notificationInbox li + li{margin-top:6px}
+.notificationInbox li button{display:grid;grid-template-columns:1fr auto;width:100%;gap:3px 12px;padding:10px 12px}
+.notificationInbox button :is(strong,span,time){grid-column:1}
+.notificationInbox time{color:var(--soft);font-size:.85em}
+.notificationInbox small{grid-column:2;grid-row:1}
+.notificationInbox .unreadNotification{background:var(--tint)}
 @media(max-width:899px){
  nav .desktopFriends{display:none}
  header #friendButton{display:inline-flex;align-items:center;justify-content:center;width:40px;height:44px}

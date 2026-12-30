@@ -280,6 +280,16 @@ Could not check the invitation. Refresh to retry.|No se pudo comprobar la invita
 Join Ink & Whiskers|Únete a Ink & Whiskers
 Profile saved|Perfil guardado
 Invitation links|Enlaces de invitación
+Notifications|Notificaciones
+Unread|Sin leer
+unread|sin leer
+No notifications yet.|Todavía no hay notificaciones.
+Mark all as read|Marcar todo como leído
+New friend request|Nueva solicitud de amistad
+Friend request accepted|Solicitud de amistad aceptada
+Your requested book is available|El libro que pediste está disponible
+Could not load notifications.|No se pudieron cargar las notificaciones.
+Could not mark notifications as read.|No se pudieron marcar las notificaciones como leídas.
 Upload to catalogue|Subir al catálogo
 Bulk upload|Subir varios libros
 Send recommendation|Enviar recomendación
@@ -424,6 +434,7 @@ function switchLanguage(){
  language=language==='es'?'en':'es'
  localStorage.setItem('iw-language',language)
  applyLanguage()
+ document.dispatchEvent(new Event('iw-language-change'))
  if(typeof tab!=='undefined')document.title='Ink & Whiskers · '+tr(tab==='Home'?'Reading room':tab)
  if(typeof current!=='undefined'&&current)renderReaderView(current)
  if(typeof render==='function'&&!document.querySelector('dialog[open],main form:focus-within')&&['Home','Library','Reader','Bookshelves','Journal','Statistics','Profile','Friends'].includes(tab))render()

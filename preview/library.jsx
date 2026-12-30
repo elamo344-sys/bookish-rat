@@ -113,11 +113,16 @@ function AddBook({ actions, t, controls }) {
     return () => { mounted.current = false; search.current?.abort() }
   }, [])
   controls.current = {
-    open(focus) {
+    open(focus, title) {
       panel.current.open = true
+      if (title) {
+        setTerm(title)
+        find(title, false)
+      }
       if (focus) {
         panel.current.scrollIntoView({ block: 'start' })
-        field.current.focus({ preventScroll: true })
+        if (title) panel.current.querySelector('summary').focus({ preventScroll: true })
+        else field.current.focus({ preventScroll: true })
       }
     },
     close() { panel.current.open = false },
@@ -128,19 +133,23 @@ function AddBook({ actions, t, controls }) {
     const value = term.trim()
     if (!value) return
     field.current.blur()
+    find(value)
+  }
+
+  function find(value, searchApple = true) {
     search.current?.abort()
     const request = new AbortController()
     search.current = request
     const current = () => mounted.current && search.current === request
     setPreviews({})
-    setApple({ state: 'loading', rows: [] })
+    setApple({ state: searchApple ? 'loading' : 'idle', rows: [] })
     setCatalogue({ state: actions.signedIn ? 'loading' : 'idle', rows: [] })
     if (actions.signedIn) {
       actions.catalogue(value).then(rows => {
         if (current()) setCatalogue({ state: 'ready', rows })
       }).catch(() => { if (current()) setCatalogue({ state: 'error', rows: [] }) })
     }
-    actions.apple(value, request.signal).then(rows => {
+    if (searchApple) actions.apple(value, request.signal).then(rows => {
       if (!current()) return
       setApple({ state: 'ready', rows })
       rows.forEach(row => row.work.then(work => {
@@ -242,7 +251,7 @@ window.IWLibrary = {
     root?.unmount()
     root = target = collectionControls = addControls.current = null
   },
-  open(focus) { addControls.current?.open(focus) },
+  open(focus, title) { addControls.current?.open(focus, title) },
   status(value) { collectionControls?.status(value) },
   resetAfterAdd() { addControls.current?.close(); collectionControls?.reset() },
 }
