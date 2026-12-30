@@ -679,6 +679,7 @@ async function getEdition(item,{preview,current}){
   if(!await disk('get',id)){await disk('put',local);created=true}
   const entry=own?{...own}:{id:crypto.randomUUID(),title:item.title,author:item.author,status:'Want to read',rating:0,progress:0,quotes:'',review:''}
   entry.editionId=id;entry.downloadedAt=Date.now()
+  if(item.cover_url&&!entry.cover)entry.cover=item.cover_url
   entry.pages ||= local.pages
   entry.isbn ||= local.isbn
   entry.files=[...(entry.files||[]).filter(f=>f.id!==id),{id,kind}]

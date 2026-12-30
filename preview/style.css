@@ -112,6 +112,8 @@ dialog .sticky{bottom:0;z-index:2;padding-bottom:max(12px,env(safe-area-inset-bo
 .findBook{display:grid;grid-template-columns:1fr 48px;gap:8px;margin:6px 0 0}
 .manual{margin:2px 0 10px}
 .bookSearchResult{display:flex;align-items:center;gap:8px}
+.catalogueEdition{display:grid;grid-template-columns:clamp(54px,10vw,76px) minmax(0,1fr);align-items:start;gap:14px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.catalogueEdition .row{flex-wrap:wrap;gap:8px 12px}
 .bookSearchResult .entry{flex:1;min-width:0}
 .bookSearchResult>.link{min-height:44px;flex-shrink:0}
 @media(max-width:440px){.bookSearchResult{flex-wrap:wrap;justify-content:flex-end;gap:0}.bookSearchResult .entry{flex-basis:100%}}
