@@ -1,5 +1,5 @@
-const cacheName='ink-reader-react-dev-v2'
-const files=['./','./index.html','./phone.html','./reader.css','./style.css','./cloud.js','./language.js','./preview.js','./react-views.js','./library-services.js','./reader-view.js','./reader.js','./sessions.js','./book-requests.js','./notifications.js','./fflate.js','./pdf.min.mjs','./pdf.worker.min.mjs','./assets/etching.png','./assets/seal.png','./assets/rat-ampersand.png','./assets/covers.png']
+const cacheName='ink-reader-react-dev-v3'
+const files=['./','./index.html','./phone.html','./reader.css','./style.css','./cloud.js','./language.js','./preview.js','./react-views.js','./library-services.js','./reader-view.js','./reader.js','./sessions.js','./book-requests.js','./book-covers.js','./notifications.js','./fflate.js','./pdf.min.mjs','./pdf.worker.min.mjs','./assets/etching.png','./assets/seal.png','./assets/rat-ampersand.png','./assets/covers.png']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  const keys=await caches.keys()

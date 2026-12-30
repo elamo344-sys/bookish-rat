@@ -49,7 +49,7 @@ function ResumeCard({ file, book, actions }) {
       <button type="button" className="link" onClick={actions.reader}>{t('Open Reader')}<Icon path={symbols[13]} /></button>
     </div>
     <article className="localBook">
-      <DeviceCover cover={book?.cover || file.cover} kind={file.kind} audio={file.audio} symbols={symbols} />
+      <DeviceCover {...file} title={book?.title || file.title} author={book?.author || file.author} cover={book?.cover || file.cover} />
       <div>
         <button type="button" className="openTitle" onClick={open}>{title}</button>
         <div className="by">{author || t('Personal copy')}</div>

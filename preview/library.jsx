@@ -8,14 +8,13 @@ export function Icon({ path }) {
 }
 
 export function Cover({ book, sampleIndex }) {
-  if (book.cover) return <img className="cover" alt="" src={book.cover} />
-  if (book.files?.some(file => file.id === 'sample')) {
+  if (!book.cover && book.files?.some(file => file.id === 'sample')) {
     return <span className="cover localStory" aria-hidden="true"><img alt="" src="assets/etching.png" />
       <span>Thursday,<br />If Fine</span></span>
   }
-  if (sampleIndex < 0) return <span className="cover plain" aria-hidden="true">{book.title}</span>
-  return <span className="cover print" aria-hidden="true"
+  if (!book.cover && sampleIndex >= 0) return <span className="cover print" aria-hidden="true"
     style={{ backgroundPosition: `${[.5, 50, 99.5][sampleIndex % 3]}% ${sampleIndex < 3 ? 1 : 99}%` }} />
+  return <iw-book-cover class="cover coverJacket" {...bookCoverAttributes(book)} />
 }
 
 function BookCollection({ books, actions, t, filters, setFilters, view, setView }) {
@@ -73,14 +72,6 @@ function BookCollection({ books, actions, t, filters, setFilters, view, setView 
   </section>
 }
 
-function CatalogueCover({ title, url }) {
-  const [failed, setFailed] = useState(false)
-  return url && !failed
-    ? <img className="cover" alt="" src={url} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-        onError={() => setFailed(true)} />
-    : <Cover book={{ title }} sampleIndex={-1} />
-}
-
 function CatalogueResults({ catalogue, actions, t, openEdition, busy, previews }) {
   return <div id="editionResults" aria-live="polite">
     {catalogue.state === 'loading' && <p>{t('Searching catalogue…', true)}</p>}
@@ -92,7 +83,7 @@ function CatalogueResults({ catalogue, actions, t, openEdition, busy, previews }
         const onDevice = own?.files?.some(file => file.id === item.id)
         const label = onDevice ? (item.format === 'audiobook' ? 'Listen' : 'Read') : own ? 'Download again' : 'Download & add'
         return <article key={item.id} className="catalogueEdition">
-          <CatalogueCover key={item.cover_url} title={item.title} url={item.cover_url} />
+          <Cover book={{ ...item, cover: item.cover_url }} sampleIndex={-1} />
           <div>
             <strong translate="no">{item.title}</strong><div className="by" translate="no">{item.author}</div>
             <p className="fine">{actions.editionLabel(item)}</p>
