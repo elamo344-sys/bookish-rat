@@ -633,7 +633,9 @@ function catalogueEditionLabel(item,kind){
   ? `${editionText('Audiobook','Audiolibro')} · ${kind.toUpperCase()}`
   : kind.toUpperCase()
  const languageCode=item.language_code?.toUpperCase()
- const fields=[languageCode==='UND'?'':languageCode,format,Math.ceil(item.size_bytes/1024)+' KB']
+ const megabytes=item.size_bytes/1_000_000
+ const size=new Intl.NumberFormat(language,megabytes<0.01?{maximumSignificantDigits:2}:{maximumFractionDigits:2}).format(megabytes)
+ const fields=[languageCode==='UND'?'':languageCode,format,size+' MB']
  if(item.format==='audiobook'){
   if(Number.isInteger(item.duration_seconds)&&item.duration_seconds>0)fields.push(clock(item.duration_seconds))
   if(item.narrator)fields.push(editionText('Narrated by','Narrado por')+' '+item.narrator)
