@@ -60,11 +60,11 @@ function loadsCover(url,signal) {
 }
 
 async function searchAppleBookStore(term,country,signal) {
- const params=new URLSearchParams({term,entity:'ebook',country,limit:'10'})
+ const params=new URLSearchParams({term,entity:'ebook',country,limit:'6'})
  const response=await fetch('https://itunes.apple.com/search?'+params,{signal,credentials:'omit'})
  if(!response.ok)throw Error('Apple Books search failed')
  const {results}=await response.json()
- return results.flatMap(item=>{
+ return results.slice(0,6).flatMap(item=>{
   if(item?.kind!=='ebook'||typeof item.trackName!=='string'||!item.trackName.trim()||!Number.isSafeInteger(item.trackId)||item.trackId<=0)return []
   const cover=appleCover(item.artworkUrl100)
   if(!cover)return []
