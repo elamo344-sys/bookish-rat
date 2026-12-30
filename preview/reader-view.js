@@ -34,7 +34,8 @@ function readerShelfItem(file) {
  }
  return {
   id:file.id,title:book?.title||file.title,author:book?.author||file.author,
-  cover:book?.cover||file.cover,kind:file.kind,format,audio,linked:Boolean(book),
+  cover:book?.cover||file.cover,isbn:book?.isbn||file.isbn,files:[{id:file.id,kind:file.kind}],
+  kind:file.kind,format,audio,linked:Boolean(book),
   percent:position.percent,resume:readerText(name)+progress,
  }
 }

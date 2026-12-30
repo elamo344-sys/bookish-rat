@@ -80,6 +80,46 @@ function parseXML(s){
  if(xml.querySelector('parsererror'))throw Error('Unable to parse this EPUB. Use an unprotected EPUB with valid XHTML.')
  return xml
 }
+async function epubJacket(file){
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ let total=0
+ const text=fflate.unzipSync(bytes,{filter:item=>{
+  if(item.name!=='META-INF/container.xml'&&!/\.opf$/i.test(item.name))return false
+  total+=item.originalSize
+  if(total>2097152)throw Error('EPUB cover metadata is too large.')
+  return true
+ }})
+ const decode=new TextDecoder()
+ const container=text['META-INF/container.xml']
+ if(!container)return ''
+ const root=parseXML(decode.decode(container)).querySelector('rootfile')?.getAttribute('full-path')
+ if(!root||!text[root])return ''
+ const pkg=parseXML(decode.decode(text[root]))
+ const legacy=pkg.querySelector('metadata meta[name=cover]')?.getAttribute('content')
+ const manifest=[...pkg.querySelectorAll('manifest item')]
+ const cover=manifest.find(item=>item.getAttribute('properties')?.split(/\s+/).includes('cover-image'))||
+  (legacy&&manifest.find(item=>item.id===legacy))
+ const href=cover?.getAttribute('href')
+ const mime=cover?.getAttribute('media-type')
+ if(!href||!['image/jpeg','image/png','image/webp','image/gif'].includes(mime))return ''
+ const url=new URL(href,'https://reader.invalid/'+root)
+ if(url.origin!=='https://reader.invalid')return ''
+ const path=decodeURIComponent(url.pathname.slice(1))
+ const { [path]: jacket }=fflate.unzipSync(bytes,{filter:item=>item.name===path&&item.originalSize<=8388608})
+ if(!jacket?.length)return ''
+ const bitmap=await createImageBitmap(new Blob([jacket],{type:mime}),{resizeWidth:320,resizeQuality:'medium'})
+ try{
+  if(bitmap.height<2||bitmap.height>960)return ''
+  const canvas=document.createElement('canvas')
+  canvas.width=bitmap.width
+  canvas.height=bitmap.height
+  const context=canvas.getContext('2d')
+  context.fillStyle='#eee4d2'
+  context.fillRect(0,0,canvas.width,canvas.height)
+  context.drawImage(bitmap,0,0)
+  return canvas.toDataURL('image/jpeg',.84)
+ }finally{bitmap.close()}
+}
 async function parseEPUB(file){
  let total=0
  const files=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:x=>{
@@ -302,7 +342,8 @@ async function homeReaderEntries(){
   const page=position.pagePosition?.filePage
   const label=audio?clock(position.offset):page?`Page ${page} of ${position.pagePosition.filePages}`:position.percent+'%'
   return {
-   id:file.id,bookId:linked(file.id)?.id,title:file.title,author:file.author,cover:file.cover,kind:file.kind,
+   id:file.id,bookId:linked(file.id)?.id,title:file.title,author:file.author,cover:file.cover,isbn:file.isbn,
+   kind:file.kind,files:[{id:file.id,kind:file.kind}],
    audio,percent:position.percent,resume:(audio?'Resume listening':'Resume')+' · '+label,
   }
  })

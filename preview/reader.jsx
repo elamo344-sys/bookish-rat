@@ -1,15 +1,15 @@
 import React, { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
+import { Cover } from './library.jsx'
 
 function Icon({ path }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
 }
 
-export function DeviceCover({ cover, kind, audio, symbols }) {
-  return cover ? <img className="cover" src={cover} alt="" /> :
-    <span className="plate" aria-hidden="true"><Icon path={symbols[audio ? 5 : 1]} /><small>{kind}</small></span>
+export function DeviceCover(book) {
+  return <Cover book={book} sampleIndex={-1} />
 }
 
 function Shelf({ items, status, busy, allowed, symbols, t, open, manage, details, importFile }) {

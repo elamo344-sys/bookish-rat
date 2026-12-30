@@ -160,8 +160,10 @@ function appearance(){
 function setTone(v){data.tone=v;persist();document.documentElement.dataset.tone=v;d.close()}
 function cover(b){
  const i=catalogue.findIndex(x=>sameBook(x,b));
- if(!b.cover&&b.files?.some(f=>f.id==="sample"))return '<span class="cover localStory" aria-hidden="true"><img alt="" src="assets/etching.png"><span>Thursday,<br>If Fine</span></span>';if(b.cover)return `<img class="cover" alt="" src="${esc(b.cover)}">`;
- return i<0?`<span class="cover plain">${esc(b.title)}</span>`:`<span class="cover print" style="background-position:${[.5,50,99.5][i%3]}% ${i<3?1:99}%"></span>`
+ if(!b.cover&&b.files?.some(f=>f.id==="sample"))return '<span class="cover localStory" aria-hidden="true"><img alt="" src="assets/etching.png"><span>Thursday,<br>If Fine</span></span>'
+ if(!b.cover&&i>=0)return `<span class="cover print" style="background-position:${[.5,50,99.5][i%3]}% ${i<3?1:99}%"></span>`
+ const attributes=Object.entries(bookCoverAttributes(b)).map(([key,value])=>`${key}="${esc(value)}"`).join(' ')
+ return `<iw-book-cover class="cover coverJacket" ${attributes}></iw-book-cover>`
 }
 const tile=b=>`<button class="tile" onclick="details('${b.id}')">${cover(b)}<strong>${esc(b.title)}</strong><em>${esc(b.author)}</em>${fileBadge(b)}</button>`;
 const grid=arr=>`<div class="grid">${arr.map(tile).join('')}</div>`;
