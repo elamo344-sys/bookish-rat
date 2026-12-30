@@ -60,6 +60,10 @@ friendButton.setAttribute('aria-label','Friends')
 friendButton.innerHTML=ico(3)
 friendButton.onclick=()=>go('Friends')
 $('#profileButton').before(friendButton)
+$('#profileButton').before(Object.assign(document.createElement('button'),{
+ id:'notificationsButton',type:'button',hidden:true,
+ innerHTML:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 8-3 8-3 10h18c0-2-3-2-3-10m-8 12a2 2 0 0 0 4 0"/></svg><span aria-hidden="true" hidden></span>'
+}))
 $('#profileButton').innerHTML=ico(8)+'<span class="wide">Profile</span>';$('#add').innerHTML=ico(10)+'<span class="wide">Add book</span>';
 function notice(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',1900)}
 function persist(){persistLibrary(data)}
@@ -195,10 +199,10 @@ function mainNavigation(){
  ]
  return items.map(([route,icon,label,layout])=>`<button class="${layout||''} ${tab===route?'active':''}" ${tab===route?'aria-current="page"':''} onclick="openMainTab('${route}')">${icon===null?readerIcon:ico(icon)}${label||route}</button>`).join('')
 }
-function addBook(back=false){
+function addBook(back=false,title=''){
  if(tab!=='Library')go('Library')
  if(d.open)d.close()
- window.IWLibrary.open(!back)
+ window.IWLibrary.open(!back,title)
 }
 function note(id){
  if(!books.length){addBook();return}

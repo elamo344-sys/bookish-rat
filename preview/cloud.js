@@ -133,7 +133,7 @@ async function sessionStart(){
    cloudBooks=await fetchLibrary()
   }
  }
- for(const src of ['sessions.js','book-requests.js','preview.js','reader-view.js','reader.js']){
+ for(const src of ['sessions.js','book-requests.js','notifications.js','preview.js','reader-view.js','reader.js']){
   await new Promise((ok,fail)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=fail;document.body.append(s)})
  }
  if(user){
@@ -149,7 +149,10 @@ async function sessionStart(){
   }
   // DELETE events lack the owner field. Refresh only the signed-in user's rows.
   channel.on('postgres_changes',{event:'DELETE',schema:'public',table:'books'},scheduleCloud)
-  channel.subscribe(status=>{if(status==='SUBSCRIBED')scheduleCloud()})
+  const refreshNotifications=startNotifications(channel)
+  channel.subscribe(status=>{
+   if(status==='SUBSCRIBED'){scheduleCloud();void refreshNotifications()}
+  })
   window.addEventListener('online',()=>{scheduleCloud();invalidateFriends()})
   if(!accountProfile)go('Profile')
  }
