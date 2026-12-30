@@ -280,8 +280,6 @@ Could not check the invitation. Refresh to retry.|No se pudo comprobar la invita
 Join Ink & Whiskers|Únete a Ink & Whiskers
 Profile saved|Perfil guardado
 Invitation links|Enlaces de invitación
-Upload to catalogue|Subir al catálogo
-Bulk upload|Subir varios libros
 Send recommendation|Enviar recomendación
 Recommendation sent|Recomendación enviada
 The reading society|Club de lectura

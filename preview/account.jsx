@@ -89,14 +89,18 @@ function ProfileForm({ actions }) {
 }
 
 function ProfileSettings({ actions }) {
-  const { t, symbols, accountId, loadAdmin } = actions
-  const [permissions, setPermissions] = useState({})
+  const { t, symbols, accountId, profileAccess, loadProfileAccess } = actions
+  const [permissions, setPermissions] = useState(() => ({ ...profileAccess }))
   useEffect(() => {
     if (!accountId) return
     let active = true
-    loadAdmin().then(access => { if (active) setPermissions(access) })
+    for (const name of ['invites', 'requests']) {
+      loadProfileAccess(name).then(allowed => {
+        if (active) setPermissions(current => ({ ...current, [name]: allowed }))
+      })
+    }
     return () => { active = false }
-  }, [accountId, loadAdmin])
+  }, [accountId, loadProfileAccess])
   function item(icon, label, onClick) {
     return <button type="button" className="menu" onClick={onClick}>
       <Icon path={symbols[icon]} /><span>{t(label)}</span><Icon path={symbols[13]} />
@@ -104,12 +108,8 @@ function ProfileSettings({ actions }) {
   }
   return <section className="dashboardPanel profileSettings">
     {item(11, 'Appearance', actions.appearance)}
-    {permissions.catalogue?.admin && <>
-      {item(3, 'Invitation links', actions.manageInvites)}
-      {item(10, 'Upload to catalogue', () => actions.publish(permissions.catalogue.ready))}
-      {item(1, 'Bulk upload', () => actions.bulkPublish(permissions.catalogue.ready))}
-    </>}
-    {permissions.requests && item(11, 'Book requests', actions.requestInbox)}
+    {accountId && permissions.invites && item(3, 'Invitation links', actions.manageInvites)}
+    {accountId && permissions.requests && item(11, 'Book requests', actions.requestInbox)}
   </section>
 }
 

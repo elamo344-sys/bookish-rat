@@ -126,6 +126,8 @@ async function sessionStart(){
   })
   if(user){
    sessionStorage.removeItem("iw-invite")
+   void loadProfileAccess('invites')
+   void loadProfileAccess('requests')
    accountProfile=check(await client.from('profiles').select('username,bio').eq('id',user.id).maybeSingle())
    if(accountProfile)loadFriends().catch(()=>{})
    cloudBooks=await fetchLibrary()
@@ -233,15 +235,17 @@ async function recommendBook(person,title,message){
 async function publicLibrary(person){
  return check(await client.rpc('public_library',{person}))
 }
-async function loadProfileAdmin(){
- const [catalogue,requests]=await Promise.allSettled([
-  client.functions.invoke('catalogue-upload',{body:{check:true}}),
-  client.rpc('iw_can_review_book_requests'),
- ])
- return {
-  catalogue:catalogue.status==='fulfilled'?catalogue.value.data:null,
-  requests:requests.status==='fulfilled'&&requests.value.data===true,
- }
+const profileAccess={}
+const profileAccessPending={}
+function loadProfileAccess(name){
+ if(name in profileAccess)return Promise.resolve(profileAccess[name])
+ const invitations=name==='invites'
+ const rpc=invitations?'iw_invitations':'iw_can_review_book_requests'
+ return profileAccessPending[name]??=Promise.resolve(client.rpc(rpc)).then(({data,error})=>{
+  if(error?.code==='42501')return profileAccess[name]=false
+  if(error)throw error
+  return profileAccess[name]=invitations?Array.isArray(data):data===true
+ }).catch(()=>false).finally(()=>{delete profileAccessPending[name]})
 }
 function manageInvites(){
  const t=inviteText,heading=t('Invitation links','Enlaces de invitación')
