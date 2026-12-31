@@ -2,6 +2,31 @@
 let language=localStorage.getItem('iw-language')==='es'?'es':'en'
 const spanish=Object.fromEntries(`Guest books stay on this device. Signing in opens your existing library.|Si usas la aplicación sin iniciar sesión, tus libros solo se guardan en este dispositivo.
 Your username, bio, books and reviews are public. Quotes are private.|Tu nombre de usuario, tu biografía, tus libros y tus reseñas son públicos. Solo tú puedes ver tus citas.
+Your username, bio, books and reviews are public. Quotes are private. Your photo is visible to signed-in members.|Tu nombre de usuario, biografía, libros y reseñas son públicos. Tus citas son privadas. Tu foto es visible para miembros registrados.
+Choose profile photo|Elegir foto de perfil
+Remove photo|Quitar foto
+Square crop · Up to 1 MB|Recorte cuadrado · Hasta 1 MB
+Choose an image file|Elige un archivo de imagen
+Image is too large|La imagen es demasiado grande
+Could not open image|No se pudo abrir la imagen
+Your reading circle|Tu círculo de lectura
+Add a bio to introduce yourself|Añade una biografía para presentarte
+Edit profile & photo|Editar perfil y foto
+No bio yet|Sin biografía todavía
+Remove this connection?|¿Quitar esta conexión?
+Remove friend|Quitar amistad
+Cancel request|Cancelar solicitud
+Friend requests|Solicitudes de amistad
+Your friends|Tus amistades
+Your reading circle starts here. Find readers below.|Tu círculo de lectura empieza aquí. Busca lectores abajo.
+Discover readers|Descubrir lectores
+Find a reader by username and explore their public library.|Busca lectores por nombre de usuario y explora su biblioteca pública.
+Search readers|Buscar lectores
+No readers match your search|Ningún lector coincide con la búsqueda
+No readers to discover yet|Todavía no hay lectores por descubrir
+Recommendations from friends will appear here.|Las recomendaciones de tus amistades aparecerán aquí.
+Back to friends|Volver a amistades
+No public books yet|Aún no hay libros públicos
 Set the series and reading order when editing a book.|Para organizar tus libros por series, edita cada libro e indica la serie y el número que ocupa.
 Star passage|Destacar fragmento
 Unstar passage|Quitar destacado
@@ -294,6 +319,8 @@ Friend request accepted|Solicitud de amistad aceptada
 Your requested book is available|El libro que pediste está disponible
 Could not load notifications.|No se pudieron cargar las notificaciones.
 Could not mark notifications as read.|No se pudieron marcar las notificaciones como leídas.
+Upload to catalogue|Subir al catálogo
+Bulk upload|Subir varios libros
 Send recommendation|Enviar recomendación
 Recommendation sent|Recomendación enviada
 The reading society|Club de lectura
@@ -316,6 +343,49 @@ Retry|Reintentar
 On this device|En este dispositivo
 
 Import a book or audiobook|Importar un libro o audiolibro
+Your reading space|Tu espacio de lectura
+Pick up where you left off|Retoma la lectura donde la dejaste
+Choose your next read|Elige tu próxima lectura
+Your current books and downloaded copies, together in one place.|Tus libros actuales y las copias descargadas, juntos en un mismo lugar.
+In progress|En curso
+Currently reading|Leyendo ahora
+Books marked Reading in your library will appear here.|Los libros marcados como «Leyendo» en tu biblioteca aparecerán aquí.
+Browse library|Explorar la biblioteca
+Copy needed|Necesitas una copia
+No copy on this device|No hay copia en este dispositivo
+Reading progress|Progreso de lectura
+Reading goal progress|Progreso del objetivo de lectura
+Share of library|Proporción de la biblioteca
+Series progress|Progreso de la serie
+Showing|Mostrando
+of|de
+books|libros
+Create a shelf|Crear una estantería
+No matching journal entries. Try another search.|No hay entradas que coincidan. Prueba otra búsqueda.
+No starred passages yet.|Todavía no hay pasajes destacados.
+Clear search|Borrar búsqueda
+Signing out…|Cerrando sesión…
+book currently reading|libro en lectura
+books currently reading|libros en lectura
+file on this device|archivo en este dispositivo
+files on this device|archivos en este dispositivo
+Searching catalogue for|Buscando en el catálogo:
+edition found|edición encontrada
+editions found|ediciones encontradas
+Add to this device|Añadir a este dispositivo
+Import your own copy|Importa tu propia copia
+Ready to open|Listos para abrir
+On this device|En este dispositivo
+Find a copy|Buscar una copia
+Find a copy in Reader|Buscar una copia en Lectura
+Sign in to find a copy|Inicia sesión para buscar una copia
+Sign in to find or request a copy|Inicia sesión para buscar o solicitar una copia
+Sign in to request|Inicia sesión para solicitar
+Catalogue results|Resultados del catálogo
+Read this edition|Leer esta edición
+Listen to this edition|Escuchar esta edición
+No matching editions yet. Ask an admin for a copy.|Todavía no hay ediciones coincidentes. Solicita una copia a los administradores.
+Continue listening|Seguir escuchando
 On my shelf|Mis archivos
 Free short story · 3 chapters|Relato gratuito · 3 capítulos
 Download & review|Descargar y revisar

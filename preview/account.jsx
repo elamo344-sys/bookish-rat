@@ -51,41 +51,79 @@ function SignIn({ actions }) {
 
 function ProfileForm({ actions }) {
   const { t, profile } = actions
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState('')
   const [status, setStatus] = useState('')
+  const [avatar, setAvatar] = useState(null)
+  const [removeAvatar, setRemoveAvatar] = useState(false)
+  const [preview, setPreview] = useState('')
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+
+  async function choosePhoto(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setStatus('')
+    if (!file.type.startsWith('image/')) { setStatus('Choose an image file'); return }
+    try {
+      const bitmap = await createImageBitmap(file)
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 512
+      const context = canvas.getContext('2d')
+      const side = Math.min(bitmap.width, bitmap.height)
+      context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 512, 512)
+      bitmap.close()
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .82))
+      if (!blob || blob.size > 1024 * 1024) throw Error('Image is too large')
+      setAvatar(blob); setRemoveAvatar(false); setPreview(URL.createObjectURL(blob))
+    } catch (error) { setStatus(error.message || 'Could not open image') }
+  }
 
   async function submit(event) {
     event.preventDefault()
     if (busy) return
     const form = event.currentTarget
-    setBusy(true)
+    setBusy('save')
     setStatus('')
     try {
-      await actions.saveProfile(Object.fromEntries(new FormData(form)))
+      await actions.saveProfile({ ...Object.fromEntries(new FormData(form)), avatarFile: avatar, removeAvatar })
+      setAvatar(null); setRemoveAvatar(false); setPreview('')
       setStatus('Profile saved')
     } catch (error) { setStatus(error.message || 'Sync unavailable') }
-    finally { setBusy(false) }
+    finally { setBusy('') }
   }
 
   async function signOut() {
     if (busy) return
-    setBusy(true)
+    setBusy('signout')
     setStatus('')
     try { await actions.signOut() }
     catch (error) { setStatus(error.message || 'Sync unavailable') }
-    finally { setBusy(false) }
+    finally { setBusy('') }
   }
   return <section className="account dashboardPanel">
     <h2>{t('Your public profile')}</h2>
-    <p className="fine">{t('Your username, bio, books and reviews are public. Quotes are private.')}</p>
-    <form onSubmit={submit}>
+    <p className="fine">{t('Your username, bio, books and reviews are public. Quotes are private. Your photo is visible to signed-in members.')}</p>
+    <form onSubmit={submit} aria-busy={busy === 'save'}>
+      <div className="profilePhotoEditor">
+        <Avatar person={{...profile, avatar_url: removeAvatar ? '' : preview || profile?.avatar_url}} size="large" />
+        <div><label className="photoPicker">{t('Choose profile photo')}<input type="file" accept="image/*" onChange={choosePhoto} disabled={Boolean(busy)} /></label>
+          {(profile?.avatar_path || avatar) && <button type="button" className="link" onClick={() => {setAvatar(null);setPreview('');setRemoveAvatar(true)}}>{t('Remove photo')}</button>}
+          <p className="fine">{t('Square crop · Up to 1 MB')}</p></div>
+      </div>
       <label>{t('Username')}<input name="username" required pattern="[A-Za-z0-9_]{3,30}" defaultValue={profile?.username || ''} /></label>
       <label>{t('Bio')}<textarea name="bio" defaultValue={profile?.bio || ''} /></label>
-      <button className="action" disabled={busy}>{t('Save profile')}</button>
+      <button className="action" disabled={Boolean(busy)}>{t(busy === 'save' ? 'Saving…' : 'Save profile')}</button>
     </form>
-    <button type="button" onClick={signOut} disabled={busy}>{t('Sign out')}</button>
     <p className="fine" role="status">{t(status)}</p>
+    <div className="profileAccountActions"><button type="button" className="link" onClick={signOut} disabled={Boolean(busy)}>
+      {t(busy === 'signout' ? 'Signing out…' : 'Sign out')}
+    </button></div>
   </section>
+}
+
+function Avatar({ person, size = '' }) {
+  return <span className={'readerAvatar ' + (size ? `readerAvatar--${size}` : '')} aria-hidden="true">
+    {person?.avatar_url ? <img src={person.avatar_url} alt="" /> : (person?.username || '?').slice(0, 1).toUpperCase()}
+  </span>
 }
 
 function ProfileSettings({ actions }) {
@@ -148,6 +186,9 @@ function Society({ actions }) {
   const [mutating, setMutating] = useState('')
   const [recommendTo, setRecommendTo] = useState('')
   const [library, setLibrary] = useState(null)
+  const [query, setQuery] = useState('')
+  const [confirmRemove, setConfirmRemove] = useState('')
+  const [libraryLoading, setLibraryLoading] = useState(false)
   const libraryRevision = useRef(0)
   useEffect(() => {
     let active = true
@@ -184,55 +225,45 @@ function Society({ actions }) {
 
   async function viewLibrary(person) {
     const revision = ++libraryRevision.current
+    setLibrary({ person, books: null }); setLibraryLoading(true); setStatus('')
     try {
       const books = await actions.publicLibrary(person.id)
       if (revision === libraryRevision.current) setLibrary({ person, books })
     } catch (error) {
       if (revision === libraryRevision.current) setStatus(error.message || 'Sync unavailable')
-    }
+    } finally { if (revision === libraryRevision.current) setLibraryLoading(false) }
   }
   const friends = new Map(snapshot?.friends.map(item => [item.sender === accountId ? item.recipient : item.sender, item]))
   const people = new Map(snapshot?.listed.map(person => [person.id, person]))
-  return <section className="account dashboardPanel">
-    <h2>{t('The reading society')}</h2>
+  const incoming = snapshot?.listed.filter(person => { const r = friends.get(person.id); return r && !r.accepted && r.recipient === accountId }) || []
+  const connected = snapshot?.listed.filter(person => friends.get(person.id)?.accepted) || []
+  const discover = snapshot?.listed.filter(person => !friends.get(person.id)?.accepted && !incoming.includes(person) && person.username.toLowerCase().includes(query.toLowerCase())) || []
+  function personCard(person) {
+    const relation = friends.get(person.id)
+    const busy = Boolean(mutating)
+    return <article className="friendCard" key={person.id}>
+      <div className="friendIdentity"><Avatar person={person} /><div><h3>{person.username}</h3><p>{person.bio || t('No bio yet')}</p></div></div>
+      <div className="friendActions">
+        <button type="button" className="link" onClick={() => viewLibrary(person)}>{t('Library & reviews')}</button>
+        {!relation ? <button type="button" className="action" disabled={busy} onClick={() => mutate(person, () => actions.friend(person.id, 'send'))}>{t('Add friend')}</button> :
+          relation.accepted ? <button type="button" className="link" onClick={() => setRecommendTo(recommendTo === person.id ? '' : person.id)}>{t('Recommend book')}</button> :
+          relation.recipient === accountId ? <button type="button" className="action" disabled={busy} onClick={() => mutate(person, () => actions.friend(person.id, 'accept', relation))}>{t('Accept request')}</button> : <span className="fine">{t('Request pending')}</span>}
+        {relation && (confirmRemove === person.id ? <span className="friendConfirm"><span>{t('Remove this connection?')}</span><button type="button" className="link danger" disabled={busy} onClick={() => { setConfirmRemove(''); mutate(person, () => actions.friend(person.id, 'delete', relation)) }}>{t('Remove')}</button><button type="button" className="link" onClick={() => setConfirmRemove('')}>{t('Cancel')}</button></span> : <button type="button" className="link" disabled={busy} onClick={() => setConfirmRemove(person.id)}>{relation.accepted ? t('Remove friend') : t('Cancel request')}</button>)}
+      </div>
+      {relation?.accepted && recommendTo === person.id && <Recommendation actions={actions} pending={busy} submit={(title, message) => mutate(person, async () => { await actions.recommend(person.id, title, message); setRecommendTo(''); setStatus('Recommendation sent') })} />}
+    </article>
+  }
+  return <section className="friendsPage">
+    <div className="friendsHero dashboardPanel"><div className="friendIdentity"><Avatar person={actions.profile} size="large" /><div><p className="fine">{t('Your reading circle')}</p><h2>{actions.profile?.username}</h2><p>{actions.profile?.bio || t('Add a bio to introduce yourself')}</p></div></div><button type="button" className="link" onClick={actions.openProfile}>{t('Edit profile & photo')}</button></div>
     {(!snapshot || loadError) && <p className="fine" role="status">{t(loadError || 'Loading…')}</p>}
     {status && <p className="fine" role="status">{t(status)}</p>}
     {snapshot && <>
-      <div className="grid">
-        {snapshot.listed.map(person => {
-          const relation = friends.get(person.id)
-          const busy = Boolean(mutating)
-          return <article className="book" key={person.id}>
-            <h3>{person.username}</h3><p>{person.bio}</p>
-            <button type="button" onClick={() => viewLibrary(person)}>{t('Library & reviews')}</button>{' '}
-            {!relation ? <button type="button" disabled={busy} onClick={() => mutate(person, () => actions.friend(person.id, 'send'))}>
-              {t('Add friend')}</button> :
-              relation.accepted ? <button type="button" onClick={() => setRecommendTo(recommendTo === person.id ? '' : person.id)}>
-                {t('Recommend book')}</button> :
-                relation.recipient === accountId ? <button type="button" disabled={busy}
-                  onClick={() => mutate(person, () => actions.friend(person.id, 'accept', relation))}>{t('Accept request')}</button> :
-                  <span>{t('Request pending')}</span>}
-            {relation && <button type="button" disabled={busy} onClick={() => mutate(person, () => actions.friend(person.id, 'delete', relation))}>
-              {t('Remove / cancel')}</button>}
-            {relation?.accepted && recommendTo === person.id && <Recommendation actions={actions} pending={busy}
-              submit={(title, message) => mutate(person, async () => {
-                await actions.recommend(person.id, title, message)
-                setRecommendTo('')
-                setStatus('Recommendation sent')
-              })} />}
-          </article>
-        })}
-      </div>
-      <h2>{t('Recommendations received')}</h2>
-      {snapshot.recs.map((item, index) => <article className="book" key={index}>
-        <h3>{item.title}</h3><p>{item.message}</p><small>{t('From ' + (people.get(item.sender)?.username || 'Reader'))}</small>
-      </article>)}
-      <div id="publicBooks">{library && <>
-        <h2>{library.person.username}’s {t('Library').toLocaleLowerCase()}</h2>
-        {library.books.map(({ id, data: book }, i) => <article className="book" key={id || i}>
-          <h3>{book.title}</h3><p>{book.author} · {book.rating || t('Unrated')}</p><p>{book.review}</p>
-        </article>)}
-      </>}</div>
+      {library ? <section className="dashboardPanel friendLibrary"><button type="button" className="link" onClick={() => { libraryRevision.current++; setLibrary(null); setLibraryLoading(false) }}>{t('Back to friends')}</button><div className="friendIdentity"><Avatar person={library.person} /><h2>{library.person.username} · {t('Library & reviews')}</h2></div>{libraryLoading ? <p>{t('Loading…')}</p> : library.books?.length ? library.books.map(({ id, data: book }, i) => <article className="book" key={id || i}><h3>{book.title}</h3><p>{book.author} · {book.rating || t('Unrated')}</p><p>{book.review}</p></article>) : <p>{t('No public books yet')}</p>}</section> : <>
+        {incoming.length > 0 && <section className="friendsSection dashboardPanel"><h2>{t('Friend requests')} <span className="friendCount">{incoming.length}</span></h2><div className="friendList">{incoming.map(personCard)}</div></section>}
+        <section className="friendsSection dashboardPanel"><h2>{t('Your friends')} <span className="friendCount">{connected.length}</span></h2>{connected.length ? <div className="friendList">{connected.map(personCard)}</div> : <p className="fine">{t('Your reading circle starts here. Find readers below.')}</p>}</section>
+        <section className="friendsSection dashboardPanel"><div className="friendsSectionHead"><div><h2>{t('Discover readers')}</h2><p className="fine">{t('Find a reader by username and explore their public library.')}</p></div><label className="friendSearch">{t('Search readers')}<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Username')} /></label></div>{discover.length ? <div className="friendList">{discover.map(personCard)}</div> : <p className="fine">{t(query ? 'No readers match your search' : 'No readers to discover yet')}</p>}</section>
+        <section className="friendsSection dashboardPanel"><h2>{t('Recommendations received')}</h2>{snapshot.recs.length ? snapshot.recs.map((item, index) => <article className="friendRecommendation" key={index}><h3>{item.title}</h3><p>{item.message}</p><small>{t('From')} {people.get(item.sender)?.username || t('Reader')}</small></article>) : <p className="fine">{t('Recommendations from friends will appear here.')}</p>}</section>
+      </>}
     </>}
   </section>
 }

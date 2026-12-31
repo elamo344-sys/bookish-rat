@@ -44,10 +44,10 @@ async function refreshCloud(){
  try{
   const [fresh,profile]=await Promise.all([
    fetchLibrary(),
-   tab==='Profile'?client.from('profiles').select('username,bio').eq('id',user.id).maybeSingle().then(check):undefined,
+   tab==='Profile'?client.from('profiles').select('username,bio,avatar_path').eq('id',user.id).maybeSingle().then(check):undefined,
   ])
   if(before!==revision||d.open||loadingCloud||document.querySelector('main :focus:is(input,textarea,select)'))return scheduleCloud()
-  if(profile!==undefined)accountProfile=profile
+  if(profile!==undefined)accountProfile=profile?await withAvatar(profile):null
   books=data.books=fresh
   if(!['Reader','Friends'].includes(tab)&&!document.body.classList.contains('inReader'))render()
  }catch{notice(tr('Sync unavailable'))}
@@ -128,7 +128,8 @@ async function sessionStart(){
    sessionStorage.removeItem("iw-invite")
    void loadProfileAccess('invites')
    void loadProfileAccess('requests')
-   accountProfile=check(await client.from('profiles').select('username,bio').eq('id',user.id).maybeSingle())
+   const profile=check(await client.from('profiles').select('username,bio,avatar_path').eq('id',user.id).maybeSingle())
+   accountProfile=profile?await withAvatar(profile):null
    if(accountProfile)loadFriends().catch(()=>{})
    cloudBooks=await fetchLibrary()
   }
@@ -175,14 +176,28 @@ async function logout(){
 }
 async function saveAccountProfile(values){
  const firstProfile=!accountProfile
- const profile={username:values.username.trim(),bio:values.bio}
- check(await client.from('profiles').upsert({id:user.id,...profile}))
+ const profile={username:values.username.trim(),bio:values.bio,avatar_path:accountProfile?.avatar_path||null}
+ const previous=profile.avatar_path
+ let uploaded=''
+ if(values.avatarFile){
+  uploaded=`${user.id}/${crypto.randomUUID()}.webp`
+  check(await client.storage.from('profile-avatars').upload(uploaded,values.avatarFile,{contentType:'image/webp',upsert:false}))
+  profile.avatar_path=uploaded
+ }else if(values.removeAvatar)profile.avatar_path=null
+ try{check(await client.from('profiles').upsert({id:user.id,...profile}))}
+ catch(error){if(uploaded)await client.storage.from('profile-avatars').remove([uploaded]);throw error}
+ if(previous&&previous!==profile.avatar_path)void client.storage.from('profile-avatars').remove([previous])
  revision++
- accountProfile=profile
+ accountProfile=await withAvatar(profile)
  data.name=profile.username;data.bio=profile.bio
  invalidateFriends()
  if(firstProfile)go('Friends')
  else if(tab==='Profile')renderReactRoute()
+}
+async function withAvatar(profile){
+ if(!profile?.avatar_path)return {...profile,avatar_url:''}
+ const {data,error}=await client.storage.from('profile-avatars').createSignedUrl(profile.avatar_path,3600)
+ return {...profile,avatar_url:error?'':data.signedUrl}
 }
 async function checkInvite(code){
  return check(await client.rpc('iw_invite_valid',{code}))
@@ -198,13 +213,14 @@ async function loadFriends(){
  if(friendCache?.id===id&&Date.now()-friendCache.time<15000)return friendCache
  if(friendRequest)return friendRequest
  const request=Promise.all([
-  client.from('profiles').select('id,username,bio').neq('id',id),
+  client.from('profiles').select('id,username,bio,avatar_path').neq('id',id),
   client.from('friendships').select('sender,recipient,accepted'),
   client.from('recommendations').select('sender,title,message').eq('recipient',id)
- ]).then(results=>{
+ ]).then(async results=>{
   if(friendRequest!==request||user?.id!==id)return null
   const [listed,friends,recs]=results.map(check)
-  return friendCache={id,listed,friends,recs,time:Date.now()}
+  const profiles=await Promise.all(listed.map(withAvatar))
+  return friendCache={id,listed:profiles,friends,recs,time:Date.now()}
  }).finally(()=>{if(friendRequest===request)friendRequest=null})
  friendRequest=request
  return request

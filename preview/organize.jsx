@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { Cover, Icon } from './library.jsx'
@@ -61,31 +61,36 @@ function Shelves({ actions }) {
   return <>
     <Tabs options={shelfViews} label="Browse books by" active={shelfMode} select={actions.selectShelf} t={t} />
     <div id="shelfView">
-      {shelfMode === 'shelf' && <MenuRow icon={10} label="Create or update a shelf" onClick={actions.editShelf} actions={actions} />}
+      {shelfMode === 'shelf' && groups.length > 0 && <MenuRow icon={10} label="Create or update a shelf" onClick={actions.editShelf} actions={actions} />}
       {groups.map(({name, items, uncategorized}) => {
         const read = series ? items.filter(book => book.status === 'Read').length : 0
         const ordered = series ? [...items].sort((a, b) => (+a.number || Infinity) - (+b.number || Infinity)) : items
-        return <section className="dashboardPanel" key={uncategorized ? 'uncategorized' : 'named-' + name}>
+        return <section className="dashboardPanel" aria-label={uncategorized ? t(name) : name} key={uncategorized ? 'uncategorized' : 'named-' + name}>
           <div className="line"><h2>{uncategorized ? t(name) : name}</h2>
             {!uncategorized && <span className="fine">{t(series ? `${read} of ${items.length} read` :
               `${items.length} ${items.length === 1 ? 'book' : 'books'}`)}</span>}
           </div>
           {series ? <>
-            <div className="meter"><b style={{ width: 100 * read / items.length + '%' }} /></div>
+            <div className="meter" role="progressbar" aria-label={`${name} · ${t('Series progress')}`}
+              aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={read}>
+              <b style={{ width: 100 * read / items.length + '%' }} />
+            </div>
             {ordered.map(book => <div className="line" key={book.id}>
               <small style={{ marginRight: 16 }}>{book.number || '—'}</small><ShelfBook book={book} actions={actions} list />
             </div>)}
           </> : <div className="grid">{items.map(book => <ShelfBook book={book} key={book.id} actions={actions} />)}</div>}
         </section>
       })}
-      {!groups.length && <section className="dashboardPanel"><p>{t(empty)}</p>
-        {series && <button type="button" className="link" onClick={actions.library}>{t('Browse library')}</button>}
+      {!groups.length && <section className="dashboardPanel shelvesEmpty"><p>{t(empty)}</p>
+        <button type="button" className="link" onClick={shelfMode === 'shelf' ? actions.editShelf : actions.library}>
+          {t(shelfMode === 'shelf' ? 'Create a shelf' : 'Browse library')}
+        </button>
       </section>}
     </div>
   </>
 }
 
-function Quotes({ actions, readerPassages, matches, starred }) {
+function Quotes({ actions, readerPassages, matches, starred, query, clearQuery }) {
   const { books, favorites, t } = actions
   const quotes = books.flatMap(book => (book.quotes || '').split('\n').flatMap((body, index) => {
     const marked = favorites.includes(book.id + ':' + index)
@@ -108,11 +113,14 @@ function Quotes({ actions, readerPassages, matches, starred }) {
           onClick={() => actions.star(book.id, index)}>{marked ? '★' : <Icon path={actions.symbols[16]} />}</button>
       </div>
     </article>)}</div>
-    {!quotes.length && !passages.length && <p>{t('No passages to show.')}</p>}
+    {!quotes.length && !passages.length && <div className="journalEmpty">
+      <p role="status">{t(query ? 'No matching journal entries. Try another search.' : starred ? 'No starred passages yet.' : 'No passages to show.')}</p>
+      {query && <button type="button" className="link" onClick={clearQuery}>{t('Clear search')}</button>}
+    </div>}
   </>
 }
 
-function JournalEntries({ actions, mode, matches }) {
+function JournalEntries({ actions, mode, matches, query, clearQuery }) {
   const { books, items, t } = actions
   const reviews = mode === 'reviews'
   const byId = new Map(books.map(book => [book.id, book]))
@@ -139,10 +147,14 @@ function JournalEntries({ actions, mode, matches }) {
         <button type="button" className="link danger" onClick={() => actions.removeNote(item.id)}>{t('Delete note')}</button>
       </>}
     </article>
-  }) : <p>{t(empty)}</p>
+  }) : <div className="journalEmpty"><p role="status">{t(query ? 'No matching journal entries. Try another search.' : empty)}</p>
+    {query ? <button type="button" className="link" onClick={clearQuery}>{t('Clear search')}</button> :
+      (mode === 'reviews' || mode === 'history') && <button type="button" className="link" onClick={actions.library}>{t('Browse library')}</button>}
+  </div>
 }
 
 function Journal({ actions }) {
+  const searchField = useRef(null)
   const [mode, setMode] = useState('quotes')
   const [query, setQuery] = useState('')
   const [starred, setStarred] = useState(false)
@@ -161,13 +173,14 @@ function Journal({ actions }) {
     setQuery('')
     setStarred(false)
   }
+  function clearSearch() { searchField.current?.focus(); setQuery('') }
   const matches = values => actions.fold(values.join(' ')).includes(actions.fold(query))
   const privacy = mode === 'quotes' ? (signedIn ? 'Private' : 'Private · On this device') :
     mode === 'reviews' ? (signedIn ? 'Public reviews' : 'On this device') : 'Only on this device'
   return <>
     <Tabs options={journalViews} label="Journal" active={mode} select={select} t={t} />
     <section className="dashboardPanel journalContents">
-      <div className="row"><input type="search" aria-label={t('Search journal')} placeholder={t('Search journal')}
+      <div className="row"><input ref={searchField} type="search" aria-label={t('Search journal')} placeholder={t('Search journal')}
         value={query} onChange={event => setQuery(event.target.value)} /></div>
       <div className="line journalTools">
         {mode === 'quotes' && <>
@@ -179,8 +192,8 @@ function Journal({ actions }) {
       </div>
       <small>{t(privacy)}</small>
       <div id="quotes">
-        {mode === 'quotes' ? <Quotes {...{ actions, readerPassages, matches, starred }} /> :
-          <JournalEntries {...{ actions, mode, matches }} />}
+        {mode === 'quotes' ? <Quotes {...{ actions, readerPassages, matches, starred, query }} clearQuery={clearSearch} /> :
+          <JournalEntries {...{ actions, mode, matches, query }} clearQuery={clearSearch} />}
       </div>
     </section>
     <div className="journalStatistics">

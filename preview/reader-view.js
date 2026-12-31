@@ -9,8 +9,14 @@ function updateReaderShelf(status=shelfStatus) {
  if(!node||tab!=='Reader')return
  shelfStatus=status
  window.IWReader.shelf(node,{
-  items:shelfItems, status:shelfStatus, busy:shelfBusy, allowed, symbols, t:readerText,
+  items:shelfItems, reading:books.filter(book=>book.status==='Reading'),
+  signedIn:Boolean(user), status:shelfStatus, busy:shelfBusy, allowed, symbols, t:readerText,
   open:openLocal, manage:manageLocal, details:libraryFromFile, importFile:importLocal,
+  request:book=>openCatalogueBookRequest({title:book.title,author:book.author}),
+  find:searchLibraryCatalogue,
+  download:item=>getEdition(item,{preview:false,current:()=>tab==='Reader',readNow:true}),
+  signIn:()=>go('Profile'),
+  library:()=>go('Library'),
  })
 }
 

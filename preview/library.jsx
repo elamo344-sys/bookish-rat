@@ -18,6 +18,7 @@ export function Cover({ book, sampleIndex }) {
 }
 
 function BookCollection({ books, actions, t, filters, setFilters, view, setView }) {
+  const searchField = useRef(null)
   const { query, status, sort } = filters
   const matches = books.filter(book =>
     (!status || book.status === status) &&
@@ -28,12 +29,14 @@ function BookCollection({ books, actions, t, filters, setFilters, view, setView 
     matches.sort((a, b) => String(a[field] || '').localeCompare(String(b[field] || '')))
   }
   const change = (key, value) => setFilters({ ...filters, [key]: value })
+  const filtered = Boolean(query || status)
+  const clearFilters = () => { searchField.current?.focus(); setFilters({ ...filters, query: '', status: '' }) }
 
   return <section className="dashboardPanel libraryCollection" aria-labelledby="libraryCollectionTitle">
     <div className="line"><h2 id="libraryCollectionTitle">{t('Your books')}</h2>
       <span className="fine">{t(`${books.length} ${books.length === 1 ? 'book' : 'books'}`)}</span></div>
     {books.length > 0 && <div className="libraryTools">
-      <input type="search" aria-label={t('Search your library')} placeholder={t('Search your library')}
+      <input ref={searchField} type="search" aria-label={t('Search your library')} placeholder={t('Search your library')}
         value={query} onChange={event => change('query', event.target.value)} />
       <div className="bar">
         <select aria-label={t('Reading status')} value={status} onChange={event => change('status', event.target.value)}>
@@ -47,12 +50,16 @@ function BookCollection({ books, actions, t, filters, setFilters, view, setView 
           onClick={() => setView(!view)}><Icon path={actions.symbols[view ? 15 : 5]} /></button>
       </div>
     </div>}
+    {filtered && matches.length > 0 && <div className="libraryFilterSummary">
+      <span role="status" aria-atomic="true">{t('Showing')} {matches.length} {t('of')} {books.length} {t('books')}</span>
+      <button type="button" className="link" onClick={clearFilters}>{t('Clear filters')}</button>
+    </div>}
     <div id="results">
       {!books.length ? <section className="emptyLibrary">
         <h3>{t('Your library is empty.')}</h3><p>{t('Add a book to track what you read.')}</p>
         {!actions.signedIn && <button className="link" onClick={actions.signIn}>{t('Sign in to sync your library')}</button>}
       </section> : !matches.length ? <>
-        <p>{t('No matching books.')}</p><button className="link" onClick={() => setFilters({ ...filters, query: '', status: '' })}>
+        <p>{t('No matching books.')}</p><button className="link" onClick={clearFilters}>
           {t('Clear filters')}</button>
       </> : <div className={view ? undefined : 'grid'}>
         {matches.map(book => {

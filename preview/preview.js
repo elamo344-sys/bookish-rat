@@ -262,6 +262,7 @@ function renderReactRoute(previous){
   authenticate,signOut:signOutAccount,saveProfile:saveAccountProfile,checkInvite,profileAccess,loadProfileAccess,
   appearance,manageInvites,requestInbox:openBookRequestInbox,
   loadFriends,onFriendsChanged,friend:changeFriend,recommend:recommendBook,publicLibrary,
+  openProfile:()=>go('Profile'),
  },previous)
 }
 
@@ -643,7 +644,7 @@ function catalogueEditionLabel(item,kind){
  return fields.filter(Boolean).join(' · ')
 }
 let editionBusy=false
-async function getEdition(item,{preview,current}){
+async function getEdition(item,{preview,current,readNow=false}){
  if(editionBusy||!user)return
  const kind=catalogueFileKind(item)
  if(!kind||(preview&&kind!=='epub'))return
@@ -689,7 +690,8 @@ async function getEdition(item,{preview,current}){
   entry.files=[...(entry.files||[]).filter(f=>f.id!==id),{id,kind}]
   if(user?.id!==owner||!await save(entry)){if(created)await disk('delete',id);return}
   render()
-  details(entry.id)
+  if(readNow)await openLocal(id)
+  else details(entry.id)
  }catch{notice(editionText('Could not open this edition. Try again.','No se ha podido abrir esta edición. Inténtalo de nuevo.'))}
  finally{editionBusy=false}
 }

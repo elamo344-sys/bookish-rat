@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react'
 import { Cover, Icon } from './library.jsx'
 import { DeviceCover } from './reader.jsx'
 
-function Meter({ value, total }) {
+function Meter({ value, total, label }) {
   const width = total ? Math.max(0, Math.min(100, 100 * value / total)) : 0
-  return <div className="meter" aria-hidden="true"><b style={{ width: width + '%' }} /></div>
+  return <div className="meter" role="progressbar" aria-label={label} aria-valuemin={0}
+    aria-valuemax={Math.max(1, total)} aria-valuenow={Math.max(0, Math.min(total, value))}>
+    <b style={{ width: width + '%' }} /></div>
 }
 
 function pageLabel(book) {
@@ -28,11 +30,14 @@ function TrackingCard({ book, actions }) {
   return <article className="reading trackingCard" data-reading-book={book.id}>
     <Cover book={book} sampleIndex={actions.sampleIndex(book)} />
     <div>
-      <button type="button" className="display" onClick={() => actions.details(book.id)}>{book.title}</button>
+      <h3><button type="button" className="display" onClick={() => actions.details(book.id)}>{book.title}</button></h3>
       <div className="by">{book.author}</div>
       <div className="line nums"><span>{actions.t(pageLabel(book))}</span><span>{total ? Math.round(100 * page / total) + '%' : ''}</span></div>
-      {total > 0 && <Meter value={page} total={total} />}
-      <div className="readingProgressActions"><BookLinks book={book} actions={actions} /></div>
+      {total > 0 && <Meter value={page} total={total} label={`${book.title} · ${actions.t('Reading progress')}`} />}
+      <div className="readingProgressActions">
+        <button type="button" className="action" onClick={actions.reader}>{actions.t(book.files?.length ? 'Open Reader' : 'Find a copy in Reader')}</button>
+        <BookLinks book={book} actions={actions} />
+      </div>
     </div>
   </article>
 }
@@ -51,10 +56,10 @@ function ResumeCard({ file, book, actions }) {
     <article className="localBook">
       <DeviceCover {...file} title={book?.title || file.title} author={book?.author || file.author} cover={book?.cover || file.cover} />
       <div>
-        <button type="button" className="openTitle" onClick={open}>{title}</button>
+        <h3><button type="button" className="openTitle" onClick={open}>{title}</button></h3>
         <div className="by">{author || t('Personal copy')}</div>
         {file.audio && <small className="readerFormat">{t('Audiobook')}</small>}
-        <Meter value={file.percent} total={100} />
+        <Meter value={file.percent} total={100} label={`${title} · ${t(file.audio ? 'Listening progress' : 'Reading progress')}`} />
         {hasPage && <div className="nums">{t(pageLabel(book))}</div>}
         <button type="button" className="action" onClick={open}>{t(file.resume)}</button>
         <div className="row resumeLinks">
@@ -143,7 +148,7 @@ export function Statistics({ actions }) {
   return <>
     <section className="dashboardPanel statsGoal">
       <div className="line"><h2>{t('Reading goal')}</h2><button type="button" className="link" onClick={actions.editGoal}>{t('Edit goal')}</button></div>
-      <p>{t(`${read} of ${goal} books finished`)}</p><Meter value={read} total={goal} />
+      <p>{t(`${read} of ${goal} books finished`)}</p><Meter value={read} total={goal} label={t('Reading goal progress')} />
       <div className="figures">
         {figures.map(([label, value]) => <div key={label}><b>{value}</b><span className="fine">{t(label)}</span></div>)}
       </div>
@@ -154,7 +159,7 @@ export function Statistics({ actions }) {
         <button type="button" className="line" style={{ width: '100%' }} onClick={() => actions.openStatus(status)}>
           {t(status)}<span>{numbers.format(counts.get(status))} <Icon path={symbols[13]} /></span>
         </button>
-        <Meter value={counts.get(status)} total={books.length} />
+        <Meter value={counts.get(status)} total={books.length} label={`${t(status)} · ${t('Share of library')}`} />
       </React.Fragment>)}
     </section>
   </>
