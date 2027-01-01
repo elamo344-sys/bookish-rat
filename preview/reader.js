@@ -156,8 +156,8 @@ async function parseEPUB(file){
 
 const pane=document.createElement('section')
 pane.id='readerPane';pane.hidden=true;pane.dataset.reactReader='';document.body.append(pane)
-pane.addEventListener('play',event=>{if(event.target.matches('audio'))void window.IWReadingSessions?.autoPulse(true)},true)
-pane.addEventListener('pause',event=>{if(event.target.matches('audio'))void window.IWReadingSessions?.autoPulse(true)},true)
+pane.addEventListener('play',event=>{if(event.target.matches('audio')){record();void window.IWReadingSessions?.autoPulse(true)}},true)
+pane.addEventListener('pause',event=>{if(event.target.matches('audio')){record();void window.IWReadingSessions?.autoPulse(true)}},true)
 function readerSessionPage(x){
  const book=linked(x.b.id)
  if(!book)return 0
@@ -249,6 +249,12 @@ async function openLocal(id){
    x.url=URL.createObjectURL(b.file.slice(0,b.file.size,mime[b.kind]))
    renderReaderView(x,true)
    x.audio=pane.querySelector('audio')
+  x.audio.playbackRate=Number(localStorage.getItem('iw-audio-rate'))||1
+  void window.IWReader.audioChapters(b.file).then(chapters=>{
+   if(current!==x||!chapters.length)return
+   x.audioChapters=chapters
+   renderReaderView(x)
+  }).catch(()=>{})
    return
   }
   renderReaderView(x,true)
@@ -277,7 +283,7 @@ async function openLocal(id){
   await displayPage(x.p.index,x.p.offset)
  }catch(error){if(request===readerOpenRequest&&(!x||current===x))await readerIssue(error)}
 }
-function skip(s){const a=current.audio;if(isFinite(a.duration))a.currentTime=Math.max(0,Math.min(a.duration,a.currentTime+s))}
+function skip(s){const a=current?.audio;if(a&&isFinite(a.duration)){a.currentTime=Math.max(0,Math.min(a.duration,a.currentTime+s));record()}}
 async function displayPage(index,offset=0){
  const x=current
  if(!x)return

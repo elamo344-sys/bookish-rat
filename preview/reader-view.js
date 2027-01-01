@@ -66,7 +66,10 @@ const readerActions={
  record:event=>{
   if(current&&(!event.currentTarget.matches('audio')||event.currentTarget===current.audio))record()
  },
- skip:seconds=>skip(seconds),speed:rate=>{if(current?.audio)current.audio.playbackRate=rate},
+ toggleAudio:()=>{const audio=current?.audio;if(audio){if(audio.paused)void audio.play().catch(()=>notice('Could not play audio'));else audio.pause()}},
+ pauseAudio:()=>current?.audio?.pause(),
+ seek:seconds=>{const audio=current?.audio;if(audio&&Number.isFinite(audio.duration)){audio.currentTime=Math.max(0,Math.min(audio.duration,seconds));record()}},
+ skip:seconds=>skip(seconds),speed:rate=>{if(current?.audio){current.audio.playbackRate=rate;localStorage.setItem('iw-audio-rate',String(rate))}},
  page:index=>void displayPage(index).catch(readerIssue),
  turn:direction=>turnPage(direction),contents:()=>contents(),adjust:direction=>adjust(direction),
  style:()=>readingStyle(),passage:()=>passage(),finish:()=>finishBook(),
@@ -88,6 +91,8 @@ function renderReaderView(x,immediate=false) {
   view:{
    audio,pdf,index,count:x.count||0,chapter:x.chapters?.[index],chapters:x.chapters,
    media:x.url,audioError:x.audioError,turn:x.turn,percent:x.ready?x.p.percent:null,
+   currentTime:x.audio?.currentTime??x.p.offset??0,duration:x.audio?.duration||0,paused:x.audio?.paused??true,
+   audioChapters:x.audioChapters||[],
    pageLabel:x.pageLabel||'',saveStatus:x.saveStatus||'',fontSize:readingFont,
    fontFamily:({'Sans serif':'system-ui',Monospace:'monospace'})[localStorage.getItem('iw-face')]||'var(--serif)',
    margin:({Narrow:'4%',Wide:'12%'})[localStorage.getItem('iw-margin')]||'7%',

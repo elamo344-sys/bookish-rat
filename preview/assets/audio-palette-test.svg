@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
+  <rect width="300" height="450" fill="#121317"/>
+  <path d="M0 0h300v245H0z" fill="#e77725"/>
+  <circle cx="150" cy="150" r="91" fill="#f5eee2"/>
+  <path d="M0 270h300v20H0zm0 30h300v9H0z" fill="#e77725"/>
+  <text x="150" y="385" text-anchor="middle" fill="#f5eee2" font-size="25" font-family="serif">AUDIO TEST</text>
+</svg>

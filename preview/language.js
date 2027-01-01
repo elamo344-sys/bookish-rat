@@ -426,6 +426,25 @@ Next ›|Siguiente ›
 Font|Fuente
 Quote|Cita
 Bookmark|Marcador
+Bookmarks|Marcadores
+Now listening|Escuchando ahora
+Listening position|Posición de escucha
+Back 30 seconds|Retroceder 30 segundos
+Back 10 seconds|Retroceder 10 segundos
+Total duration|Duración total
+Elapsed / total duration|Transcurrido / duración total
+Forward 30 seconds|Avanzar 30 segundos
+Play|Reproducir
+Pause|Pausar
+Playback speed|Velocidad de reproducción
+Sleep timer|Temporizador de apagado
+Sleep|Dormir
+Track|Pista
+Chapters|Capítulos
+Track 1 of 1|Pista 1 de 1
+Restart track|Reiniciar pista
+Off|Desactivado
+min|min
 Mark finished|Marcar como terminado
 Go|Ir
 Bookmark this position|Marcar esta página
