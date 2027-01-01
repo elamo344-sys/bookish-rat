@@ -161,6 +161,14 @@ Progress synced to your library|Progreso sincronizado con tu biblioteca
 Waiting to sync|Pendiente de sincronizar
 Could not save reading progress|No se pudo guardar el progreso de lectura
 Complete details|Completar detalles
+Automatic session|Sesión automática
+Find missing book details and review them before saving.|Busca los detalles que faltan y revísalos antes de guardar.
+Find missing details|Buscar detalles que faltan
+Use selected details|Usar detalles seleccionados
+Add an author or ISBN above to look up this title.|Añade arriba un autor o ISBN para buscar este título.
+Choose which details to add to this form.|Elige qué detalles añadir al formulario.
+Details added. Review the form, then save the book.|Detalles añadidos. Revisa el formulario y guarda el libro.
+Book details changed. Search again.|Los datos del libro cambiaron. Vuelve a buscar.
 Looking for missing book details…|Buscando los detalles que faltan…
 Save selected details|Guardar los detalles seleccionados
 Back to book|Volver al libro
@@ -210,6 +218,21 @@ Clear filters|Borrar filtros
 Close|Cerrar
 Log a page|Actualizar progreso
 Edit book|Editar libro
+Edit|Editar
+Details|Detalles
+Sessions|Sesiones
+session|sesión
+sessions|sesiones
+Books|Libros
+Page|Página
+Total time|Tiempo total
+Reading session totals|Totales de sesiones de lectura
+Book details|Detalles del libro
+Private · Synced|Privado · Sincronizado
+Could not load reading sessions.|No se pudieron cargar las sesiones de lectura.
+Sign in to see reading sessions.|Inicia sesión para ver las sesiones de lectura.
+No matching books with reading sessions.|No hay libros con sesiones de lectura que coincidan.
+Book actions|Acciones del libro
 Delete book|Eliminar libro
 Review|Reseña
 Private notes|Notas privadas

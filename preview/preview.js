@@ -173,9 +173,9 @@ function openReadingSessions(id){
  const book=lookup(id)
  if(user&&book)window.IWReadingSessions.open(book)
 }
-const sessionButton=(id,label='Reading sessions')=>user?`<button class="link" onclick="openReadingSessions('${id}')">${label}</button>`:'';
+const sessionButton=(id,label='Reading sessions')=>user?`<button class="link" aria-label="Reading sessions" onclick="openReadingSessions('${id}')">${label}</button>`:'';
 function details(id){
- let b=lookup(id);bookModal(b.title,`<div class="reading">${cover(b)}<div><small>${esc(b.status)}</small><p class="by">${esc(b.author)}</p><p>${b.genre?`<span translate="no">${esc(b.genre)}</span>`:''}${b.shelf?`${b.genre?' · ':''}<span>Shelf:</span> <span translate="no">${esc(b.shelf)}</span>`:''} ${b.rating>0?' · ★ '+Number(b.rating):''}</p>${b.files?.length&&!+b.pages?'':`<p>Page ${+b.progress||0}${+b.pages?' of '+Number(b.pages):''}</p><button class="action" onclick="quick('${id}')">Log a page</button>`}</div></div>${fileButtons(b)}<div class="bookActions">${sessionButton(id)}<button class="link" onclick="completeBookDetails('${id}')">Complete details</button><button class="link" onclick="edit('${id}')">Edit book</button><button class="link danger" onclick="confirmDelete('${id}')">Delete book</button></div>${b.review?`<h3>Review</h3><p translate="no">${esc(b.review)}</p>`:''}${b.quotes?`<small>Private notes</small><blockquote>${esc(b.quotes)}</blockquote>`:''}`+row(6,'Add a quote',`note('${id}')`))
+ let b=lookup(id);bookModal(b.title,`<div class="reading">${cover(b)}<div><small>${esc(b.status)}</small><p class="by">${esc(b.author)}</p><p>${b.genre?`<span translate="no">${esc(b.genre)}</span>`:''}${b.shelf?`${b.genre?' · ':''}<span>Shelf:</span> <span translate="no">${esc(b.shelf)}</span>`:''} ${b.rating>0?' · ★ '+Number(b.rating):''}</p>${b.files?.length&&!+b.pages?'':`<p>Page ${+b.progress||0}${+b.pages?' of '+Number(b.pages):''}</p><button class="action" onclick="quick('${id}')">Log a page</button>`}</div></div>${fileButtons(b)}<div class="bookActions"><button class="link" onclick="edit('${id}')">Edit book</button></div>${b.review?`<h3>Review</h3><p translate="no">${esc(b.review)}</p>`:''}${b.quotes?`<small>Private notes</small><blockquote>${esc(b.quotes)}</blockquote>`:''}`+row(6,'Add a quote',`note('${id}')`)+`<div class="bookDeleteRow"><button class="bookDelete" onclick="confirmDelete('${id}')">Delete book</button></div>`)
 }
 function quick(id){let b=lookup(id);
 bookModal(b.title,`<form><label>Current page${+b.pages?' of '+Number(b.pages):''}<input name="page" type="number" min="0" required ${+b.pages?'max="'+Number(b.pages)+'"':''} value="${+b.progress||0}"></label><button class="action">Save progress</button></form>`);
@@ -257,6 +257,7 @@ function renderReactRoute(previous){
   openLocal:id=>openLocal(id),manageLocal:id=>manageLocal(id),fileDetails:id=>libraryFromFile(id),
   addQuote:()=>note(),note:writeNote,
   loadPassages:()=>window.readerJournalPassages?.()||Promise.resolve([]),
+  loadSessions:()=>window.IWSessionCloud.listAll(),
   openPassage:item=>openPassage(item.id,item.index,item.offset),
   configured:Boolean(client),accountId:user?.id,profile:accountProfile,inviteCode:inviteCode(),
   authenticate,signOut:signOutAccount,saveProfile:saveAccountProfile,checkInvite,profileAccess,loadProfileAccess,
@@ -319,6 +320,12 @@ function edit(id,seed={}){
  <div class="pair pageFields"><div>${input('pages','Total pages',numeric+' placeholder="Unknown"')}${input('isbn','Edition ISBN','placeholder="Optional · ISBN-10 or ISBN-13"')}<div class="pageTools"><button type="button" class="link" data-page-clear>Clear</button><button type="button" class="link" data-page-find>Find page count</button></div></div>${input('progress','Pages read',numeric)}<div class="pageMatches" aria-live="polite"></div></div>
  ${input('shelf','Bookshelf','list="shelfNames" placeholder="Choose or create a shelf"')}<datalist id="shelfNames">${choices(shelves)}</datalist>
  ${input('genre','Genre','list="bookGenres" placeholder="e.g. Science fiction"')}<datalist id="bookGenres">${choices(genreNames())}</datalist>
+ ${id?`<details class="completionPanel"><summary>Complete details</summary>
+ <p class="fine">Find missing book details and review them before saving.</p>
+ <button type="button" class="link" data-completion-find>Find missing details</button>
+ <p role="status" class="fine" data-completion-status hidden></p>
+ <div class="completionChoices"></div>
+ <button type="button" class="action" data-completion-apply hidden>Use selected details</button></details>`:''}
  <details><summary>Cover &amp; series</summary>${input('cover','Cover image URL','type="url" pattern="https?://.+" placeholder="https://"')}${input('series','Series')}${input('number','Series number',numeric+' step="any"')}</details>
  <details ${b.status==='Read'?'open':''}><summary>Rating &amp; review</summary><label>Rating<select name="rating"><option value="">Unrated</option>${Array.from({length:10},(_,i)=>(i+1)/2).map(n=>`<option value="${n}" ${Number(b.rating)===n?'selected':''}>${n} / 5</option>`).join('')}</select></label>${text('review','Review')}</details>
  <details><summary>Private quotes</summary>${text('quotes','One passage per line')}</details>
@@ -326,6 +333,7 @@ function edit(id,seed={}){
  </form>`,false,Boolean(id));
  const f=$('#bookform'),err=f.querySelector('[role=alert]');
  configurePageLookup(f,b);
+ if(id)f.querySelector('[data-completion-find]').onclick=()=>completeBookDetails(f);
  f.onsubmit=async e=>{
   e.preventDefault();let v=Object.fromEntries(new FormData(f));
   for(let k in v)v[k]=v[k].trim();
@@ -424,43 +432,46 @@ const completionFields={author:'Author',genre:'Genre',pages:'Page count',cover:'
 const completionCache=new Map()
 const blankDetail=(book,field)=>field==='pages'||field==='number'?!(Number(book[field])>0):!String(book[field]??'').trim()
 
-async function completeBookDetails(id){
- const book=lookup(id)
- if(!book)return
- bookModal(book.title,`<section class="completionPanel"><h3>Complete details</h3>
- <p role="status">Looking for missing book details…</p><div class="completionChoices"></div>
- <div class="row"><button id="completionSave" class="action" hidden>Save selected details</button>
- <button class="link" id="completionRetry" hidden>Try again</button>
- <button class="link" onclick="details('${id}')">Back to book</button></div></section>`)
- const panel=d.querySelector('.completionPanel'),message=panel.querySelector('[role=status]')
- const choices=panel.querySelector('.completionChoices'),saveButton=panel.querySelector('#completionSave')
- const retry=panel.querySelector('#completionRetry')
- retry.onclick=()=>completeBookDetails(id)
+async function completeBookDetails(form){
+ const panel=form.querySelector('.completionPanel'),message=panel.querySelector('[role=status]')
+ const choices=panel.querySelector('.completionChoices'),applyButton=panel.querySelector('[data-completion-apply]')
+ const findButton=panel.querySelector('[data-completion-find]')
+ const book={...Object.fromEntries(new FormData(form)),progress:form.elements.progress.value}
+ message.hidden=false
+ choices.replaceChildren()
+ applyButton.hidden=true
  const wanted=Object.keys(completionFields).filter(field=>blankDetail(book,field))
  if(!wanted.length){message.textContent='This book already has details for every field.';return}
  const isbn=String(book.isbn??'').replace(/[-\s]/g,'').toUpperCase()
  const exact=/^(?:97[89]\d{10}|\d{9}[0-9X])$/.test(isbn)?isbn:''
  if(!exact&&!book.author?.trim()){
-  message.textContent='Add an author or ISBN in Edit book to look up this title.'
+  message.textContent='Add an author or ISBN above to look up this title.'
   return
  }
+ detailsLookupRequest?.abort()
  const controller=detailsLookupRequest=new AbortController()
- const active=()=>d.open&&panel.isConnected&&!controller.signal.aborted
+ const source=JSON.stringify([book.title,book.author,book.isbn])
+ const active=()=>d.open&&panel.isConnected&&panel.open&&!controller.signal.aborted&&
+  JSON.stringify([form.elements.title.value,form.elements.author.value,form.elements.isbn.value])===source
  const cacheKey=JSON.stringify([metadataWords(book.title),metadataWords(book.author),exact,wanted,language])
  let found=completionCache.get(cacheKey)
+ findButton.disabled=true
+ message.textContent='Looking for missing book details…'
  if(!found||Date.now()-found.time>600000){
   try{
    found=await lookupMissingDetails(book,wanted,exact,AbortSignal.any([controller.signal,AbortSignal.timeout(8500)]))
   }catch{
-   if(active()){message.textContent='Book details are temporarily unavailable.';retry.hidden=false}
+   if(active())message.textContent='Book details are temporarily unavailable.'
+   findButton.disabled=false
    return
   }
-  if(!active())return
+  if(!active()){findButton.disabled=false;return}
   if(Object.keys(found.values).length){
    if(completionCache.size>=24&&!completionCache.has(cacheKey))completionCache.delete(completionCache.keys().next().value)
    completionCache.set(cacheKey,{...found,time:Date.now()})
   }
  }
+ findButton.disabled=false
  if(!active())return
  const suggestions=Object.entries(found.values).filter(([field,value])=>
   wanted.includes(field)&&(field!=='pages'||Number(value)>=(+book.progress||0))&&
@@ -470,26 +481,32 @@ async function completeBookDetails(id){
   message.textContent=found.matched?'The catalogues have no additional details for this book.':'No reliable match found. Check the title, author or ISBN.'
   return
  }
- message.textContent='Choose which missing details to save.'
+ message.textContent='Choose which details to add to this form.'
  choices.innerHTML=suggestions.map(([field,value])=>`<label class="completionChoice">
   <input type="checkbox" value="${field}" ${field==='series'||field==='number'||field==='pages'&&found.estimated?'':'checked'}>
   <span><strong>${completionFields[field]}</strong>
   ${field==='cover'?`<img class="cover" src="${esc(value)}" alt="">`:`<span translate="no">${esc(value)}</span>`}
   <small>${field==='pages'&&found.estimated?'Open Library estimate':field==='genre'&&found.appleGenre?'Apple Books':'Open Library'}</small></span></label>`).join('')
- saveButton.hidden=false
+ applyButton.hidden=false
  const selected=()=>[...choices.querySelectorAll('input:checked')].map(input=>input.value)
- choices.onchange=()=>{saveButton.disabled=!selected().length}
+ choices.onchange=()=>{applyButton.disabled=!selected().length}
  choices.onchange()
- saveButton.onclick=async()=>{
-  const latest=lookup(id)
-  if(!latest)return
+ applyButton.onclick=()=>{
+  if(!active()){message.textContent='Book details changed. Search again.';return}
+  const latest=Object.fromEntries(new FormData(form))
   const changes=Object.fromEntries(suggestions.filter(([field,value])=>selected().includes(field)&&blankDetail(latest,field)&&
    (field!=='pages'||Number(value)>=(+latest.progress||0))))
   if(changes.number&&metadataWords(changes.series||latest.series)!==metadataWords(found.series))delete changes.number
   if(!Object.keys(changes).length){message.textContent='Choose a detail that is still missing.';return}
-  saveButton.disabled=true
-  if(!await save({...latest,...changes})){if(active())saveButton.disabled=false;return}
-  if(active()){render();details(id)}
+  for(const [field,value] of Object.entries(changes)){
+   const input=form.elements.namedItem(field)
+   input.value=value
+   input.closest('details')?.setAttribute('open','')
+   input.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  choices.replaceChildren()
+  applyButton.hidden=true
+  message.textContent='Details added. Review the form, then save the book.'
  }
 }
 

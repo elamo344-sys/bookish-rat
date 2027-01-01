@@ -256,6 +256,23 @@ main .account{margin:0 0 18px}
 .journalEntry p{white-space:pre-wrap;line-height:1.55}
 .journalContents>.row{margin-bottom:14px}
 .journalTools:not(:empty){gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.sessionTotals{display:flex;flex-wrap:wrap;gap:12px;padding:12px 0 18px;border-bottom:1px solid var(--rule)}
+.sessionTotals>span{display:grid;gap:2px;min-width:100px;padding-right:24px}
+.sessionTotals strong{font-size:21px;font-weight:650;font-variant-numeric:tabular-nums}
+.sessionTotals small,.sessionBookTitle small{color:var(--soft)}
+.sessionBook{border-bottom:1px solid var(--rule)}
+.sessionBook summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 4px;cursor:pointer;list-style:none}
+.sessionBook summary::-webkit-details-marker{display:none}
+.sessionBook summary::before{content:'›';font-size:22px;color:var(--gold);transition:transform .15s}
+.sessionBook[open] summary::before{transform:rotate(90deg)}
+.sessionBookTitle{display:grid;gap:3px;flex:1;min-width:0;font-size:18px}
+.sessionBookTitle small{font-size:13px}
+.sessionBookMeta{color:var(--soft);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.sessionBookHistory{padding:0 4px 16px 27px}
+.sessionBookHistory ul{list-style:none;margin:10px 0 0;padding:0}
+.sessionBookHistory li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:8px 0;border-top:1px solid var(--rule);font-size:13px}
+.sessionBookHistory li span:last-child{text-align:right}
+@media(max-width:600px){.sessionBook summary{align-items:flex-start}.sessionBookMeta{max-width:110px}.sessionBookHistory li span:last-child{text-align:left}}
 header #friendButton{display:none}
 header #notificationsButton{position:relative;display:inline-flex;align-items:center;justify-content:center}
 header #notificationsButton[hidden]{display:none}

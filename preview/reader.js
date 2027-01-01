@@ -156,6 +156,17 @@ async function parseEPUB(file){
 
 const pane=document.createElement('section')
 pane.id='readerPane';pane.hidden=true;pane.dataset.reactReader='';document.body.append(pane)
+pane.addEventListener('play',event=>{if(event.target.matches('audio'))void window.IWReadingSessions?.autoPulse(true)},true)
+pane.addEventListener('pause',event=>{if(event.target.matches('audio'))void window.IWReadingSessions?.autoPulse(true)},true)
+function readerSessionPage(x){
+ const book=linked(x.b.id)
+ if(!book)return 0
+ const bookPages=validPageCount(book.pages)
+ const total=bookPages||x.p.pagePosition?.filePages||0
+ const mapped=x.p.pagePosition?mappedReaderPage(x.p.pagePosition,total):
+  total?Math.floor(total*(x.p.percent||0)/100):0
+ return Math.max(0,Math.floor(Math.min(bookPages||2147483647,Math.max(+book.progress||0,mapped||0))))
+}
 function record(finished=false){
  const x=current;if(!x||!x.ready)return
  const p=x.p,view=$('#leaf')
@@ -188,6 +199,7 @@ function record(finished=false){
   showReaderSaveStatus(x,'Could not save reading progress')
  }
  renderReaderView(x)
+ void window.IWReadingSessions?.autoPulse()
 }
 function showReaderSaveStatus(x,message){
  if(!x||current!==x||!x.p.pagePosition)return
@@ -205,7 +217,9 @@ function showReaderSaveStatus(x,message){
 }
 async function closeLocal(finished=false){
  const x=current;if(!x)return
- record(finished);current=null
+ record(finished)
+ await window.IWReadingSessions?.stopAuto()
+ current=null
  if(x.audio||x.b.kind==='txt')void syncProgress(x.b.id)
  else void flushReaderProgress()
  if(user)scheduleCloud()
@@ -228,6 +242,7 @@ async function openLocal(id){
   const lib=linked(id)
   if(lib){b.title=lib.title;b.author=lib.author}
   x={b,p:loc(id),ready:false,turn:0};current=x
+  if(user&&lib)window.IWReadingSessions?.startAuto(lib.id,()=>readerSessionPage(x),()=>current===x&&x.ready&&(!x.audio||!x.audio.paused))
   document.body.classList.add('inReader');pane.hidden=false
   if(isAudio(b)){
    const mime={mp3:'audio/mpeg',m4b:'audio/mp4',m4a:'audio/mp4',ogg:'audio/ogg',wav:'audio/wav'}
@@ -288,7 +303,7 @@ async function displayPage(index,offset=0){
   if(x!==current||turn!==x.turn)return
  }
  leaf.scrollTop=offset*Math.max(0,leaf.scrollHeight-leaf.clientHeight)
- leaf.scrollLeft=0;x.ready=true;record()
+ leaf.scrollLeft=0;x.ready=true;record();void window.IWReadingSessions?.autoPulse(true)
 }
 function finishBook(){void closeLocal(true)}
 function turnPage(dir){if(current?.ready)void displayPage(current.p.index+dir).catch(readerIssue)}

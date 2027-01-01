@@ -2,9 +2,95 @@
  const MAX_SECONDS=2147483647
  const MAX_MINUTES=Math.floor(MAX_SECONDS/60)
  const storageKey=account=>`iw-reading-session:${account}`
+ const autoKey=account=>`iw-auto-sessions:${account}`
  const readDraft=account=>JSON.parse(localStorage.getItem(storageKey(account)))||{}
  const cloud=()=>window.IWSessionCloud
  let activePanel
+ let activeAuto=null,autoTicker,autoFlushing=false
+ const tabId=(()=>{try{const id=sessionStorage.getItem('iw-auto-session-tab')||crypto.randomUUID();sessionStorage.setItem('iw-auto-session-tab',id);return id}catch{return crypto.randomUUID()}})()
+
+ function readAuto(account){
+  try{const rows=JSON.parse(localStorage.getItem(autoKey(account))||'[]');return Array.isArray(rows)?rows:[]}
+  catch{return []}
+ }
+ function updateAuto(account,change){
+  const update=()=>{
+   const rows=readAuto(account)
+   const result=change(rows)
+   if(rows.length)localStorage.setItem(autoKey(account),JSON.stringify(rows))
+   else localStorage.removeItem(autoKey(account))
+   return result
+  }
+  return navigator.locks?.request(autoKey(account),update)??Promise.resolve().then(update)
+ }
+
+ async function flushAuto(account){
+  if(autoFlushing||!account||cloud()?.accountId()!==account||!navigator.onLine)return
+  autoFlushing=true
+  try{
+   for(;;){
+    const row=readAuto(account).find(item=>{
+     const seconds=Math.floor(item.elapsedMs/1000)
+     return item.closed&&(seconds<15||seconds<=item.savedSeconds)||
+      seconds>=(item.savedSeconds||0)+(item.closed?1:60)
+    })
+    if(!row)break
+    const seconds=Math.floor(row.elapsedMs/1000)
+    if(seconds<15){await updateAuto(account,rows=>{const index=rows.findIndex(item=>item.id===row.id);if(index>=0&&rows[index].closed&&rows[index].elapsedMs<15000)rows.splice(index,1)});continue}
+    try{
+     const saved=await cloud().checkpoint({id:row.id,bookId:row.bookId,durationSeconds:seconds,endPage:row.endPage})
+     await updateAuto(account,rows=>{
+      const current=rows.find(item=>item.id===row.id)
+      if(!current)return
+      current.savedSeconds=Math.max(current.savedSeconds||0,saved.duration_seconds||seconds)
+      if(current.closed&&Math.floor(current.elapsedMs/1000)<=current.savedSeconds)rows.splice(rows.indexOf(current),1)
+     })
+    }catch{break}
+   }
+  }finally{autoFlushing=false}
+ }
+
+ function autoCounting(state){return !document.hidden&&!document.querySelector('dialog[open]')&&state.isActive()}
+ async function autoPulse(force=false){
+  const state=activeAuto
+  if(!state)return
+  const now=performance.now()
+  if(!force&&now-state.lastTick<1000)return
+  if(state.counting)state.elapsedMs+=Math.min(10000,Math.max(0,now-state.lastTick))
+  state.lastTick=now
+  state.counting=autoCounting(state)
+  state.endPage=Math.max(state.endPage,Math.floor(Number(state.getPage())||0))
+  if(!force&&state.elapsedMs-state.lastPersist<15000&&state.elapsedMs-state.lastCheckpoint<60000)return
+  const elapsedMs=Math.floor(state.elapsedMs),endPage=state.endPage
+  state.lastPersist=elapsedMs
+  await updateAuto(state.account,rows=>{
+   let row=rows.find(item=>item.id===state.id)
+   if(!row){row={id:state.id,bookId:state.bookId,elapsedMs:0,endPage:0,savedSeconds:0,tabId,closed:false};rows.push(row)}
+   row.elapsedMs=Math.max(row.elapsedMs,elapsedMs)
+   row.endPage=Math.max(row.endPage,endPage)
+   row.updated=Date.now()
+  })
+  if(elapsedMs-state.lastCheckpoint>=60000){state.lastCheckpoint=elapsedMs;void flushAuto(state.account)}
+ }
+ function startAuto(bookId,getPage,isActive){
+  const account=cloud()?.accountId()
+  if(!account||!bookId)return
+  if(activeAuto)void stopAuto()
+  activeAuto={id:crypto.randomUUID(),account,bookId,getPage,isActive,elapsedMs:0,endPage:0,lastTick:performance.now(),lastPersist:0,lastCheckpoint:0,counting:false}
+  clearInterval(autoTicker)
+  autoTicker=setInterval(()=>{void autoPulse()},5000)
+  void autoPulse(true)
+ }
+ async function stopAuto(){
+  const state=activeAuto
+  if(!state)return
+  await autoPulse(true)
+  if(activeAuto!==state)return
+  activeAuto=null
+  clearInterval(autoTicker)
+  await updateAuto(state.account,rows=>{const row=rows.find(item=>item.id===state.id);if(row){row.closed=true;row.updated=Date.now()}})
+  void flushAuto(state.account)
+ }
 
  function updateDraft(account,change){
   const update=()=>{
@@ -107,7 +193,7 @@
     for(const row of rows){
      const item=document.createElement('li')
      const date=dateFormat.format(new Date(row.logged_at))
-     const source=tr(row.source==='manual'?'Manual session':'Timed session')
+     const source=tr(row.source==='manual'?'Manual session':row.source==='auto'?'Automatic session':'Timed session')
      item.textContent=[date,source,clock(row.duration_seconds),tr(`Page ${row.end_page}`)].join(' · ')
      list.append(item)
     }
@@ -227,5 +313,15 @@
   void loadHistory()
  }
 
- window.IWReadingSessions={open,activeBookId}
+ const account=cloud()?.accountId()
+ if(account){
+  void updateAuto(account,rows=>{
+   const now=Date.now()
+   for(const row of rows)if(row.tabId===tabId||now-(row.updated||0)>300000)row.closed=true
+  }).then(()=>flushAuto(account)).catch(()=>{})
+  setInterval(()=>{void flushAuto(account)},30000)
+  window.addEventListener('online',()=>{void flushAuto(account)})
+ }
+ document.addEventListener('visibilitychange',()=>{void autoPulse(true)})
+ window.IWReadingSessions={open,activeBookId,startAuto,stopAuto,autoPulse}
 })()

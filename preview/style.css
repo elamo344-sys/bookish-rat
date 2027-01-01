@@ -126,8 +126,13 @@ dialog .sticky{bottom:0;z-index:2;padding-bottom:max(12px,env(safe-area-inset-bo
 .bookSearchActions>.link{min-height:44px;display:inline-flex;align-items:center}
 @media(max-width:440px){.bookSearchResult{flex-wrap:wrap;justify-content:flex-end;gap:0}.bookSearchResult .entry{flex-basis:100%}}
 @media(max-width:440px){.bookSearchActions{flex-direction:row;gap:12px}}
-.bookActions{display:flex;flex-wrap:wrap;gap:8px;border-block:1px solid var(--rule);margin-bottom:18px;padding:10px 0}
-.bookActions button{min-height:44px}
+.bookActions{display:flex;justify-content:flex-end;border-block:1px solid var(--rule);margin-bottom:18px;padding:10px 0}
+.bookActions button.link{min-height:44px;padding:7px 12px;font-size:13px}
+.completionPanel .fine{margin:0 0 10px}
+.completionPanel [data-completion-status]{margin:10px 0}
+.bookDeleteRow{display:flex;justify-content:flex-end;border-top:1px solid var(--rule);margin-top:12px;padding-top:14px}
+.bookDelete{min-height:44px;padding:7px 13px;border-radius:8px;background:#a83449;color:#fff4f4;font-size:12px;font-weight:700}
+.bookDelete:hover{background:#c43e56;color:#fff4f4}
 .readingProgressActions{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
 .readingProgressActions .link{min-height:44px}
 @media(min-width:900px){:root{--header-height:68px}nav{top:var(--header-height);max-height:calc(100dvh - var(--header-height));overflow-y:auto}}

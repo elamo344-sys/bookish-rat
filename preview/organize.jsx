@@ -6,7 +6,7 @@ import { Home, Statistics } from './dashboard.jsx'
 import { Friends, Profile } from './account.jsx'
 
 const shelfViews = [['shelf', 'My shelves'], ['genre', 'By genre'], ['series', 'Series']]
-const journalViews = [['quotes', 'Quotes'], ['notes', 'Notes'], ['reviews', 'Reviews'], ['history', 'Progress history']]
+const journalViews = [['quotes', 'Quotes'], ['notes', 'Notes'], ['reviews', 'Reviews'], ['history', 'Progress history'], ['sessions', 'Sessions']]
 
 function Tabs({ options, label, active, select, t }) {
   return <div className="shelfViews" role="group" aria-label={t(label)}>
@@ -153,6 +153,61 @@ function JournalEntries({ actions, mode, matches, query, clearQuery }) {
   </div>
 }
 
+function sessionTime(seconds) {
+  const duration = Math.max(0, Math.floor(Number(seconds) || 0))
+  const minutes = Math.floor(duration / 60)
+  const hours = Math.floor(minutes / 60)
+  return hours ? `${hours}h ${String(minutes % 60).padStart(2, '0')}m` :
+    minutes ? `${minutes}m ${String(duration % 60).padStart(2, '0')}s` : `${duration}s`
+}
+
+function JournalSessions({ actions, matches, query, clearQuery }) {
+  const { books, t, locale, signedIn, loadSessions } = actions
+  const [rows, setRows] = useState([])
+  const [state, setState] = useState('loading')
+  useEffect(() => {
+    if (!signedIn) { setState('signedOut'); return }
+    let active = true
+    setState('loading')
+    loadSessions().then(items => { if (active) { setRows(items); setState('ready') } })
+      .catch(() => { if (active) setState('error') })
+    return () => { active = false }
+  }, [signedIn, actions.accountId])
+  if (state !== 'ready') return <div className="journalEmpty"><p role="status">{t({
+    loading: 'Loading…', error: 'Could not load reading sessions.', signedOut: 'Sign in to see reading sessions.',
+  }[state])}</p></div>
+  const byId = new Map(books.map(book => [book.id, book]))
+  const groups = new Map()
+  for (const row of rows) {
+    const book = byId.get(row.book_id)
+    if (!book) continue
+    if (!groups.has(book.id)) groups.set(book.id, { book, rows: [], seconds: 0 })
+    const group = groups.get(book.id)
+    group.rows.push(row)
+    group.seconds += Number(row.duration_seconds) || 0
+  }
+  const all = [...groups.values()]
+  const visible = all.filter(group => matches([group.book.title, group.book.author]))
+  const date = value => new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
+  const source = value => t(value === 'auto' ? 'Automatic session' : value === 'manual' ? 'Manual session' : 'Timed session')
+  return <>
+    <div className="sessionTotals" aria-label={t('Reading session totals')}>
+      <span><strong>{sessionTime(all.reduce((sum, group) => sum + group.seconds, 0))}</strong><small>{t('Total time')}</small></span>
+      <span><strong>{all.reduce((sum, group) => sum + group.rows.length, 0)}</strong><small>{t('Sessions')}</small></span>
+      <span><strong>{all.length}</strong><small>{t('Books')}</small></span>
+    </div>
+    {visible.length ? <div className="sessionBooks">{visible.map(group => <details key={group.book.id} className="sessionBook">
+      <summary><span className="sessionBookTitle">{group.book.title}<small>{group.book.author}</small></span>
+        <span className="sessionBookMeta">{group.rows.length} {t(group.rows.length === 1 ? 'session' : 'sessions')} · {sessionTime(group.seconds)}</span></summary>
+      <div className="sessionBookHistory">
+        <button type="button" className="link" onClick={() => actions.details(group.book.id)}>{t('Book details')}</button>
+        <ul>{group.rows.map(row => <li key={row.id}><span>{date(row.logged_at)}</span><span>{source(row.source)} · {sessionTime(row.duration_seconds)} · {t('Page')} {row.end_page}</span></li>)}</ul>
+      </div>
+    </details>)}</div> : <div className="journalEmpty"><p role="status">{t(query ? 'No matching books with reading sessions.' : 'No reading sessions yet.')}</p>
+      {query && <button type="button" className="link" onClick={clearQuery}>{t('Clear search')}</button>}</div>}
+  </>
+}
+
 function Journal({ actions }) {
   const searchField = useRef(null)
   const [mode, setMode] = useState('quotes')
@@ -176,7 +231,8 @@ function Journal({ actions }) {
   function clearSearch() { searchField.current?.focus(); setQuery('') }
   const matches = values => actions.fold(values.join(' ')).includes(actions.fold(query))
   const privacy = mode === 'quotes' ? (signedIn ? 'Private' : 'Private · On this device') :
-    mode === 'reviews' ? (signedIn ? 'Public reviews' : 'On this device') : 'Only on this device'
+    mode === 'reviews' ? (signedIn ? 'Public reviews' : 'On this device') :
+      mode === 'sessions' ? 'Private · Synced' : 'Only on this device'
   return <>
     <Tabs options={journalViews} label="Journal" active={mode} select={select} t={t} />
     <section className="dashboardPanel journalContents">
@@ -193,7 +249,8 @@ function Journal({ actions }) {
       <small>{t(privacy)}</small>
       <div id="quotes">
         {mode === 'quotes' ? <Quotes {...{ actions, readerPassages, matches, starred, query }} clearQuery={clearSearch} /> :
-          <JournalEntries {...{ actions, mode, matches, query }} clearQuery={clearSearch} />}
+          mode === 'sessions' ? <JournalSessions {...{ actions, matches, query }} clearQuery={clearSearch} /> :
+            <JournalEntries {...{ actions, mode, matches, query }} clearQuery={clearSearch} />}
       </div>
     </section>
     <div className="journalStatistics">
