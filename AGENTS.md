@@ -1,6 +1,6 @@
 # Ink & Whiskers shared guide
 
-Read this file and `docs/HANDOFF.md` before changing code. Keep both updated when a session changes behavior, decisions, or deployment state. This file is the shared source of truth for Codex and Claude Code. Do not put credentials in either file.
+Read this file and `docs/HANDOFF.md` before changing code. `docs/PROJECT_HISTORY.md` summarizes earlier decisions. Keep the handoff updated when a session changes behavior, decisions, or deployment state. This file is the shared source of truth for Codex and Claude Code. Do not put credentials in these files.
 
 ## Goal and product
 

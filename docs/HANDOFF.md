@@ -1,6 +1,7 @@
 # Shared handoff log
 
 Read `AGENTS.md` first. Append a dated entry after each session. Keep this file free of credentials.
+See `docs/PROJECT_HISTORY.md` for earlier product and rollout decisions.
 
 ## 2027-01-01 — Collaboration baseline
 
