@@ -9,6 +9,7 @@ Read `AGENTS.md` first. Append a dated entry after each session. Keep this file 
 - Production is `main` commit `8523ef8`. It includes automatic reading and audiobook sessions, a Journal Sessions overview, and a compact book popup with Complete details inside Edit. Manual sessions remain while automatic sessions are evaluated. The prior production commit was `b9e2b1e`.
 - Hosted dev at `https://dev.inkandwhiskers.pages.dev/` has the new audiobook player and the latest timer adjustment. The latest direct Pages deploy in this session was `1ecebdd7.inkandwhiskers.pages.dev`, deployed to the `dev` alias. Production has **not** received the audiobook changes.
 - `collab/audiobook-player` is a clean branch based on `main` containing the audiobook files copied from the tested dev checkout. The development checkout `work/react-dev-deploy` is still on older `dev` commit `7983334` with many uncommitted changes from prior work. Do not commit or reset it wholesale.
+- The collaboration baseline was pushed as `6ab4884`. A separate `work/react-claude` worktree on `claude/mobile-timers` is prepared for Claude Code. Codex uses `work/react-collab`.
 - The collaboration branch currently has a production-targeted `preview/config.js` inherited from `main`. Before any dev deployment from this branch, switch to a dev-targeted configuration through the established local deployment workflow. Never publish a production-targeted build as dev by accident.
 
 ### Decisions and work
