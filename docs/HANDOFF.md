@@ -74,3 +74,9 @@ See `docs/PROJECT_HISTORY.md` for earlier product and rollout decisions.
 - Second round of phone feedback: the scrubber and side timers now cover the current chapter, the browser strip takes the player's top colour, and forward skips 10 seconds (on screen and lock screen). Deployed to the `dev` alias as `e772e88b.inkandwhiskers.pages.dev`; production unchanged. The top strip still needs checking on the iPhone.
 - The iPhone still showed the default purple strip after the theme-color change. The player now also overrides `--paper` on the page root and adds a thin solid strip (`.audioTopTint`) for iOS Safari to sample, and a tap on the slider track now seeks. Checked in the desktop browser only. Deployed to the `dev` alias as `073592f6.inkandwhiskers.pages.dev`; production unchanged. Awaiting the iPhone check.
 - iPhone result: the strip kept the first colour until a dialog (Bookmarks) was closed. The player now opens and closes an invisible dialog (`.tintNudge`) once the cover colour is known, and again on leaving. Checked in the desktop browser only. Deployed to the `dev` alias; production unchanged. Owner confirmed on the iPhone that it works.
+
+## 2027-01-02: player fixes released to production
+
+Owner approved. `main` fast-forwarded from `8523ef8` to `6fc021a`; production deployment `fbe47b81-28eb-4607-8fe7-120737925eff`. Rollback target: `7c5d390a-621a-41f6-952f-4fc2a7938817`. Live files match the commit and the service worker registers in Chrome. `work/react-dev-deploy` holds no newer features: where it differs (apart from dev settings) it still has the web catalogue upload panel that `92e84e2` removed.
+
+- Later the same day `dev` was rebuilt from the `6fc021a` code with dev `config.js` and `sw.js` (cache `ink-reader-react-dev-v9`), deployment `778f8f77`. Build future `dev` deploys from current code plus those two files, not from `work/react-dev-deploy`, which is older.
