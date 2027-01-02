@@ -16,6 +16,10 @@ blockquote{font-size:20px}
 
 /* Header: notifications and profile. Language is in Profile, friends are in Circle, adding is in the menu. */
 header{border-bottom-color:transparent}
+/* The bar reaches both edges of the screen, so a page or a shelf scrolling under it never shows beside it. */
+@media(max-width:899px){header{margin:0;padding:0 var(--space)}}
+@media(max-width:360px){header{padding:0 12px}}
+@media(min-width:900px){header{box-shadow:0 0 0 100vmax var(--paper);clip-path:inset(-1px -100vmax 0)}}
 header #language,header #add,header #friendButton{display:none}
 .profileFace{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;overflow:hidden;background:var(--gold);color:var(--paper);font-weight:700}
 .profileFace img{width:100%;height:100%;object-fit:cover}
