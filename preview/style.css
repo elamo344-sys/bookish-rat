@@ -140,3 +140,7 @@ dialog .sticky{bottom:0;z-index:2;padding-bottom:max(12px,env(safe-area-inset-bo
 .shelfViews button{min-height:44px;padding:0 10px;border:1px solid var(--rule);border-radius:6px;color:var(--soft);font-size:14px}
 .shelfViews button:hover{color:var(--gold)}
 .shelfViews button[aria-pressed=true]{color:var(--paper);background:var(--gold);font-weight:600}
+/* Loading mark while the app signs in and draws the first screen */
+main:empty::after{content:"";display:block;width:34px;height:34px;margin:30vh auto 0;border:3px solid var(--rule);border-top-color:var(--gold);border-radius:50%;animation:iw-loading .9s linear infinite}
+@keyframes iw-loading{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){main:empty::after{animation-duration:3s}}

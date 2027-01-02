@@ -22,6 +22,7 @@ const clock=t=>[Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t%60)].map(n=>
 const allowed=['epub','pdf','txt','mp3','m4b','m4a','ogg','wav']
 const isAudio=b=>!['pdf','epub','txt'].includes(b.kind)
 let current=null,readingFont=Number(localStorage.getItem('iw-size'))||20
+const openBookKey='iw-open-book'+(user?':'+user.id:'')
 function refreshShelf(){if(tab==="Reader")renderDesk();else syncLocalUI()}
 async function renderDesk(){
  const node=$('#readingDesk')
@@ -220,6 +221,7 @@ async function closeLocal(finished=false){
  record(finished)
  await window.IWReadingSessions?.stopAuto()
  current=null
+ sessionStorage.removeItem(openBookKey)
  if(x.audio||x.b.kind==='txt')void syncProgress(x.b.id)
  else void flushReaderProgress()
  if(user)scheduleCloud()
@@ -236,12 +238,13 @@ async function openLocal(id){
  try{
   const b=await disk('get',id)
   if(request!==readerOpenRequest)return
-  if(!b){notice('Copy unavailable on this device');return}
+  if(!b){sessionStorage.removeItem(openBookKey);notice('Copy unavailable on this device');return}
   if(current)await closeLocal()
   if(request!==readerOpenRequest)return
   const lib=linked(id)
   if(lib){b.title=lib.title;b.author=lib.author}
   x={b,p:loc(id),ready:false,turn:0};current=x
+  sessionStorage.setItem(openBookKey,id)
   if(user&&lib)window.IWReadingSessions?.startAuto(lib.id,()=>readerSessionPage(x),()=>current===x&&x.ready&&(!x.audio||!x.audio.paused))
   document.body.classList.add('inReader');pane.hidden=false
   if(isAudio(b)){
@@ -348,6 +351,7 @@ window.addEventListener('online',()=>void flushReaderProgress())
 window.addEventListener('popstate',()=>{if(current)closeLocal()})
 document.addEventListener('keydown',e=>{if(!current||d.open)return;if(e.key==='Escape')closeLocal();else if(!current.audio&&['ArrowLeft','ArrowRight'].includes(e.key))turnPage(e.key==='ArrowRight'?1:-1)})
 if(tab==='Reader')renderDesk()
+if(sessionStorage.getItem(openBookKey))void openLocal(sessionStorage.getItem(openBookKey))
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 
 

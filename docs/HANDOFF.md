@@ -51,4 +51,26 @@ See `docs/PROJECT_HISTORY.md` for earlier product and rollout decisions.
 
 - `npm ci`, `npm run build`, and `git diff --check` passed. The generated bundle did not change.
 - Measured at 280, 320, 341, 360, and 390 px in the app font and in Verdana. Timers stayed on one line without overlap. At 280 px, "Bookmarks" is still shortened, and a 100-hour value in Verdana overflows.
-- Not tested on a physical iPhone or Android phone. Not deployed to dev or production.
+- Not tested on a physical iPhone or Android phone. Production unchanged.
+- Deployed to the `dev` alias as `e0c9202b.inkandwhiskers.pages.dev`. The build was a copy of `work/react-dev-deploy` (which matched live dev) plus only the `reader.css`, `language.js`, and stylesheet-version changes from `39109ba`. `work/react-dev-deploy` itself was not edited, so carry these changes over before deploying from it again or the fix will be lost on dev.
+
+### Reload returns to the open book
+
+- Reloading with the player (or an ebook) open dropped back to the shelf. `preview/reader.js` now remembers the open book in `sessionStorage` (per tab and account), reopens it on load, and forgets it on close. Audio returns paused at the saved position.
+- Checked locally, signed out, with a synthetic WAV: reload kept the player at 5:21; after closing, reload stayed on the shelf. Deployed to the `dev` alias as `2467e66e.inkandwhiskers.pages.dev`; signed-in reload kept the player there. Ebook not checked. `work/react-dev-deploy` also lacks this `preview/reader.js` change. Production unchanged.
+
+### Loading mark on startup
+
+- A reload showed a blank purple page while sign-in and the library loaded. `preview/style.css` now shows a small spinner while `main` is empty. Deployed to the `dev` alias only; startup speed is unchanged. `work/react-dev-deploy` also lacks this change. Production unchanged.
+
+### iPhone 15 Plus test findings (owner screenshots)
+
+- Player wider than the screen with a long title: `#readerPane` now has a `minmax(0,1fr)` column.
+- No covers on imported audiobooks: `book-covers.js` now reads embedded art from MP3/M4B/M4A (`IWReader.audioArtwork`) and renders page 1 for PDFs. No re-import needed.
+- Lock screen showed the page title: `reader.jsx` now sets Media Session title, author, artwork and play/skip/seek handlers.
+- Checked locally on a build layered on current dev, at 430x932 with a synthetic long-title M4B and a PDF: overflow reproduced (493 px) and fixed (430 px). Lock screen needs the real iPhone. Deployed to the `dev` alias as `be133b86.inkandwhiskers.pages.dev`; production unchanged. `work/react-dev-deploy` also lacks these changes.
+- Open: a chapter title showed as `Cr?ditos iniciales`, not investigated.
+
+- Second round of phone feedback: the scrubber and side timers now cover the current chapter, the browser strip takes the player's top colour, and forward skips 10 seconds (on screen and lock screen). Deployed to the `dev` alias as `e772e88b.inkandwhiskers.pages.dev`; production unchanged. The top strip still needs checking on the iPhone.
+- The iPhone still showed the default purple strip after the theme-color change. The player now also overrides `--paper` on the page root and adds a thin solid strip (`.audioTopTint`) for iOS Safari to sample, and a tap on the slider track now seeks. Checked in the desktop browser only. Deployed to the `dev` alias as `073592f6.inkandwhiskers.pages.dev`; production unchanged. Awaiting the iPhone check.
+- iPhone result: the strip kept the first colour until a dialog (Bookmarks) was closed. The player now opens and closes an invisible dialog (`.tintNudge`) once the cover colour is known, and again on leaving. Checked in the desktop browser only. Deployed to the `dev` alias; production unchanged. Owner confirmed on the iPhone that it works.

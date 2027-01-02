@@ -203,10 +203,26 @@ function useAudioBackdrop(book) {
     let active = true
     let revision = 0
     pane.classList.add('audioBackdrop')
+    const theme = document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'theme-color' }))
+    // iOS Safari ignores theme-color. It samples a solid fixed or sticky element at the
+    // top edge, or the page background, so all of them take the player's top colour.
+    const strip = Object.assign(document.createElement('div'), { className: 'audioTopTint' })
+    const paintTop = rgb => {
+      const color = `rgb(${rgb})`
+      document.documentElement.style.setProperty('--paper', color)
+      // Re-inserting the strip makes Safari sample the new colour.
+      strip.remove()
+      strip.style.backgroundColor = color
+      document.body.append(strip)
+      theme.content = color
+      for (const node of [document.documentElement, document.body, pane]) node.style.backgroundColor = color
+    }
+    let sampled = ''
+    paintTop('76,48,70')
     const update = () => {
       const image = cover.querySelector('img')
       const current = ++revision
-      if (!image?.src) { pane.style.removeProperty('--audio-color-a'); pane.style.removeProperty('--audio-color-b'); return }
+      if (!image?.src) { pane.style.removeProperty('--audio-color-a'); pane.style.removeProperty('--audio-color-b'); paintTop('76,48,70'); return }
       const sample = new Image()
       sample.crossOrigin = 'anonymous'
       sample.src = image.src
@@ -217,6 +233,9 @@ function useAudioBackdrop(book) {
         if (!palette) return
         pane.style.setProperty('--audio-color-a', palette[0].join(','))
         pane.style.setProperty('--audio-color-b', palette[1].join(','))
+        const top = palette[0].join(',')
+        paintTop(top)
+        if (top !== sampled) { sampled = top; resampleBrowserTint() }
       }).catch(() => {})
     }
     const observer = new MutationObserver(update)
@@ -226,11 +245,83 @@ function useAudioBackdrop(book) {
       active = false
       observer.disconnect()
       pane.classList.remove('audioBackdrop')
+      theme.remove()
+      strip.remove()
+      document.documentElement.style.removeProperty('--paper')
+      for (const node of [document.documentElement, document.body, pane]) node.style.backgroundColor = ''
+      if (sampled) requestAnimationFrame(resampleBrowserTint)
       pane.style.removeProperty('--audio-color-a')
       pane.style.removeProperty('--audio-color-b')
     }
   }, [book.cover, book.title])
   return art
+}
+
+// iOS Safari keeps the first top colour it read. It reads again when a dialog closes,
+// so open and close an invisible one.
+function resampleBrowserTint() {
+  if (document.querySelector('dialog[open]')) return
+  const nudge = Object.assign(document.createElement('dialog'), { className: 'tintNudge' })
+  document.body.append(nudge)
+  nudge.showModal()
+  setTimeout(() => { nudge.close(); nudge.remove() }, 350)
+}
+
+// Square artwork with the title, for books that have no cover image.
+function titleArtwork(book) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 512
+  const context = canvas.getContext('2d')
+  context.fillStyle = '#482C45'
+  context.fillRect(0, 0, 512, 512)
+  context.fillStyle = '#F8EDF8'
+  context.textAlign = 'center'
+  context.font = '44px Georgia'
+  const lines = ['']
+  for (const word of String(book.title).split(/\s+/)) {
+    const next = `${lines[lines.length - 1]} ${word}`.trim()
+    if (context.measureText(next).width > 440 && lines[lines.length - 1]) lines.push(word)
+    else lines[lines.length - 1] = next
+  }
+  lines.slice(0, 6).forEach((line, i) => context.fillText(line, 256, 256 + (i - (Math.min(lines.length, 6) - 1) / 2) * 56, 460))
+  return canvas.toDataURL('image/png')
+}
+
+// Tells the lock screen which book is playing and wires its buttons to the player.
+function useLockScreen(book, art, chapterTitle, actions) {
+  const latest = useRef(actions)
+  latest.current = actions
+  useEffect(() => {
+    const session = navigator.mediaSession
+    const cover = art.current?.querySelector('iw-book-cover')
+    if (!session || !window.MediaMetadata || !cover) return
+    const update = () => {
+      const src = cover.querySelector('img')?.src || titleArtwork(book)
+      session.metadata = new MediaMetadata({ title: book.title, artist: book.author || '', album: chapterTitle || book.title,
+        artwork: [{ src }] })
+    }
+    const observer = new MutationObserver(update)
+    observer.observe(cover, { childList: true, attributes: true, attributeFilter: ['src'], subtree: true })
+    update()
+    return () => observer.disconnect()
+  }, [book.title, book.author, book.cover, chapterTitle])
+  useEffect(() => {
+    const session = navigator.mediaSession
+    if (!session) return
+    const handlers = {
+      play: () => latest.current.toggleAudio(),
+      pause: () => latest.current.pauseAudio(),
+      seekbackward: () => latest.current.skip(-10),
+      seekforward: () => latest.current.skip(10),
+      seekto: event => latest.current.seek(event.seekTime),
+    }
+    const set = (name, handler) => { try { session.setActionHandler(name, handler) } catch {} }
+    Object.entries(handlers).forEach(([name, handler]) => set(name, handler))
+    return () => {
+      Object.keys(handlers).forEach(name => set(name, null))
+      session.metadata = null
+    }
+  }, [])
 }
 
 function AudioPlayer({ book, view, actions, t, symbols }) {
@@ -243,6 +334,12 @@ function AudioPlayer({ book, view, actions, t, symbols }) {
   const chapters = view.audioChapters || []
   const currentChapter = chapters.findLastIndex(chapter => chapter.start <= position + .1)
   const art = useAudioBackdrop(book)
+  // The slider covers the current chapter, or the whole file when there are no chapters.
+  const partStart = currentChapter >= 0 ? chapters[currentChapter].start : 0
+  const partEnd = chapters[currentChapter + 1]?.start ?? duration
+  const partLength = duration ? Math.max(0, partEnd - partStart) : 0
+  const partElapsed = Math.min(partLength, Math.max(0, position - partStart))
+  useLockScreen(book, art, chapters[currentChapter]?.title, actions)
   useEffect(() => {
     if (!deadline) return
     const tick = () => {
@@ -263,15 +360,23 @@ function AudioPlayer({ book, view, actions, t, symbols }) {
   return <div className="audioPlayer">
     <audio preload="metadata" aria-label={t('Audiobook playback')} src={view.media}
       onLoadedMetadata={actions.audioReady} onTimeUpdate={actions.record} onEnded={actions.record} onError={actions.audioError} />
-    <div className="audioArt" ref={art}><DeviceCover {...book} audio symbols={symbols} /></div>
+    <div className="audioArt" ref={art}><DeviceCover {...book} files={[{ id: book.id, kind: book.kind }]} audio symbols={symbols} /></div>
     <div className="audioTitle"><small>{t('Now listening')}</small><h2>{book.title}</h2><p>{book.author}</p>
       {currentChapter >= 0 && <p className="audioChapterName">{chapters[currentChapter].title}</p>}</div>
     {view.audioError ? <p role="status">{t('Audio unsupported by this browser. Try a DRM-free MP3.')}</p> : <>
       <div className="audioTimeline">
-        <input type="range" min="0" max={duration || 1} step="1" value={duration ? Math.min(duration, position) : 0}
-          disabled={!duration} aria-label={t('Listening position')} onChange={event => actions.seek(Number(event.target.value))}
-          style={{ '--audio-progress': `${duration ? 100 * position / duration : 0}%` }} />
-        <div><span>{audioClock(position)}</span><span className="audioTotal" title={t('Elapsed / total duration')}>{duration ? `${audioClockFull(position)}/${audioClockFull(duration)}` : '—/—'}</span><span>{duration ? '−' + audioClock(duration - position) : '—'}</span></div>
+        <input type="range" min="0" max={partLength || 1} step="1" value={partElapsed}
+          disabled={!duration} aria-label={t('Listening position')}
+          onChange={event => actions.seek(partStart + Math.min(Number(event.target.value), Math.max(0, partLength - 1)))}
+          onPointerUp={event => {
+            // iOS only drags a range thumb; this makes a tap on the track seek too.
+            if (!duration) return
+            const box = event.currentTarget.getBoundingClientRect()
+            const ratio = Math.max(0, Math.min(1, (event.clientX - box.left - 7.5) / (box.width - 15)))
+            actions.seek(partStart + Math.min(ratio * partLength, Math.max(0, partLength - 1)))
+          }}
+          style={{ '--audio-progress': `${partLength ? 100 * partElapsed / partLength : 0}%` }} />
+        <div><span>{audioClock(partElapsed)}</span><span className="audioTotal" title={t('Elapsed / total duration')}>{duration ? `${audioClockFull(position)}/${audioClockFull(duration)}` : '—/—'}</span><span>{duration ? '−' + audioClock(partLength - partElapsed) : '—'}</span></div>
       </div>
       <div className="audioTransport">
         <button type="button" className="audioSkip" aria-label={t('Back 10 seconds')} onClick={() => actions.skip(-10)}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 16a16 16 0 1 1-3 15M11 7v10h10"/><text x="24" y="29">10</text></svg></button>
@@ -279,7 +384,7 @@ function AudioPlayer({ book, view, actions, t, symbols }) {
           {view.paused ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" /></svg> :
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>}
         </button>
-        <button type="button" className="audioSkip" aria-label={t('Forward 30 seconds')} onClick={() => actions.skip(30)}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M37 16a16 16 0 1 0 3 15M37 7v10H27"/><text x="24" y="29">30</text></svg></button>
+        <button type="button" className="audioSkip" aria-label={t('Forward 10 seconds')} onClick={() => actions.skip(10)}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M37 16a16 16 0 1 0 3 15M37 7v10H27"/><text x="24" y="29">10</text></svg></button>
       </div>
       <div className="audioTools">
         <button type="button" aria-expanded={panel === 'speed'} onClick={() => setPanel(panel === 'speed' ? '' : 'speed')}><strong>{rate}×</strong><span>{t('Speed')}</span></button>
@@ -357,6 +462,18 @@ function Reader({ book, view, actions }) {
 
 let shelfRoot, shelfNode, paneRoot
 window.IWReader = {
+ async audioArtwork(file) {
+  const picture = (await parseBlob(file)).common.picture?.[0]
+  if (!picture) return ''
+  const image = await createImageBitmap(new Blob([picture.data], { type: picture.format }))
+  const scale = Math.min(1, 600 / Math.max(image.width, image.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(image.width * scale)
+  canvas.height = Math.round(image.height * scale)
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+  image.close()
+  return canvas.toDataURL('image/jpeg', .85)
+ },
  async audioChapters(file) {
   const metadata = await parseBlob(file, { includeChapters: true, skipCovers: true, skipPostHeaders: true, maxChapterCount: 1000 })
   const rows = (metadata.common.chapters || []).map((chapter, index) => {

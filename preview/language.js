@@ -433,7 +433,7 @@ Back 30 seconds|Retroceder 30 segundos
 Back 10 seconds|Retroceder 10 segundos
 Total duration|Duración total
 Elapsed / total duration|Transcurrido / duración total
-Forward 30 seconds|Avanzar 30 segundos
+Forward 10 seconds|Avanzar 10 segundos
 Play|Reproducir
 Pause|Pausar
 Speed|Velocidad

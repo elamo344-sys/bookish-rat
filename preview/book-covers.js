@@ -1,11 +1,11 @@
 function bookCoverAttributes(book) {
- const epub=book.files?.find(file=>file.kind==='epub'&&file.id!=='sample')
+ const local=book.files?.find(file=>['epub','mp3','m4b','m4a','pdf'].includes(file.kind)&&file.id!=='sample')
  return {
   'cover-title':book.title||'',
   'cover-author':book.author||'',
   'cover-isbn':book.isbn||'',
   'cover-url':book.cover||'',
-  'cover-file':epub?.id||'',
+  'cover-file':local?.id||'',
  }
 }
 
@@ -83,11 +83,24 @@ function deviceBookCover(id) {
  return sharedCoverRequest(embeddedCovers,id,()=>{
   const pending=coverFileQueue.then(async()=>{
    const file=await disk('get',id)
-   return file?.kind==='epub'?epubJacket(file.file):''
+   if(file?.kind==='epub')return epubJacket(file.file)
+   if(file?.kind==='pdf')return pdfJacket(file)
+   return ['mp3','m4b','m4a'].includes(file?.kind)?window.IWReader.audioArtwork(file.file):''
   })
   coverFileQueue=pending.catch(()=>{})
   return pending
  })
+}
+
+async function pdfJacket(book){
+ const pdf=await loadPDF(book)
+ try{
+  const page=await pdf.getPage(1),scale=400/page.getViewport({scale:1}).width
+  const viewport=page.getViewport({scale}),canvas=document.createElement('canvas')
+  canvas.width=viewport.width;canvas.height=viewport.height
+  await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
+  return canvas.toDataURL('image/jpeg',.85)
+ }finally{await pdf.destroy()}
 }
 
 const visibleBookCovers=new IntersectionObserver(entries=>{
