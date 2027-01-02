@@ -9,13 +9,14 @@ This is a non-secret summary of decisions made before the Codex and Claude Code 
 - The book details popup was shortened. Complete details moved inside Edit. Delete book became a small filled red button at the bottom right.
 - Automatic reading sessions were introduced before removing manual sessions. The reader logs periodic checkpoints while open and a final checkpoint on close. Audiobook sessions count active playback, excluding paused time. Manual sessions remain available during this trial.
 - The Journal gained a Sessions overview showing total reading time per book and its sessions. A seven-day view was deferred until requested.
-- The audiobook player redesign is still on dev. See `docs/AUDIOBOOK_PLAYER.md` for the accepted controls, chapter behavior, cover palette, and timer format.
+- The audiobook player redesign reached production on 2027-01-02. See `docs/AUDIOBOOK_PLAYER.md` for the accepted controls, chapter behavior, cover palette, and timer format.
+- The bookshelf redesign followed a list of every tab and feature that looked for repeats. The owner picked the bookshelf sketch, in green. Repeated screens were merged: Bookshelves and Series into Library, Discover into Add book, and the details window into a book page.
 
 ## Production and dev history
 
 - The Reader, Friends, and cross-tab UI release reached production at `b9e2b1e`.
 - Automatic sessions and Journal overview reached production at `8523ef8`. Migration `202612310006_automatic_reading_sessions.sql` was applied in both Supabase projects. Dev verification covered text and audiobook periodic/final checkpoints and paused time exclusion.
-- The newer audiobook player changes were deployed directly to hosted dev. They are collected in `collab/audiobook-player`; production still runs `main` at `8523ef8`.
+- The newer audiobook player changes were deployed directly to hosted dev. They were collected in `collab/audiobook-player` and reached production in `6fc021a`.
 - The hosted dev Supabase project is `inkandwhiskers-dev`; the production Supabase project is `TheBookishRat`. Both use separate private catalogue R2 buckets. Always check `preview/config.js` before deployment.
 
 ## Desktop catalogue worker

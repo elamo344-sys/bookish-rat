@@ -80,3 +80,42 @@ See `docs/PROJECT_HISTORY.md` for earlier product and rollout decisions.
 Owner approved. `main` fast-forwarded from `8523ef8` to `6fc021a`; production deployment `fbe47b81-28eb-4607-8fe7-120737925eff`. Rollback target: `7c5d390a-621a-41f6-952f-4fc2a7938817`. Live files match the commit and the service worker registers in Chrome. `work/react-dev-deploy` holds no newer features: where it differs (apart from dev settings) it still has the web catalogue upload panel that `92e84e2` removed.
 
 - Later the same day `dev` was rebuilt from the `6fc021a` code with dev `config.js` and `sw.js` (cache `ink-reader-react-dev-v9`), deployment `778f8f77`. Build future `dev` deploys from current code plus those two files, not from `work/react-dev-deploy`, which is older.
+
+## 2027-01-02: bookshelf redesign (Claude Code, `claude/bookshelf-redesign`)
+
+### State
+
+- Branch pushed to GitHub, based on `916b2df`: `c58b7ce` is the redesign and `607c4c2` the top bar fix. Not merged. Production still runs `6fc021a` with the old design.
+- Hosted dev runs the code of `607c4c2` with dev `config.js` and `sw.js` (cache `ink-reader-react-dev-v12`), deployment `4bb790a2`.
+- No database migration and no change to `functions/` or `preview/config.js`.
+
+### What changed
+
+- Menu: Now, Library, Add, Journal, Circle. Profile and notifications are in the top bar; language is in Profile.
+- Now: books being read on a shelf with a card for the chosen one, then Up next as spines. Shelves slide by swipe or mouse drag. The owner asked for no arrow buttons.
+- Book page (`#Book=<id>`) replaces the details window.
+- Library: arranged by status, shelf, series or genre, as covers, spines or a list. The old Bookshelves and Series links open it. "On this device" is reached from Library.
+- Add book: one sheet for searching, importing a file and asking an admin.
+- Journal: All mixes sessions, notes and progress by day, then quotes and reviews, which have no saved date. Progress history moved under Sessions.
+- Circle: requests, recommendation cards and a shelf per friend. Discover readers is behind the search button. The member's own profile card was removed because Profile has it.
+- Covers: more sources are searched, Spanish titles ask the Spanish Apple store first, and a book with no match gets a generated cloth cover with the emblem. Apple searches are spaced about three seconds apart, so a large library fills in slowly the first time.
+- Statistics and Profile have the new colours and type but keep their old layout.
+
+### Checks
+
+- Build, `node --check` and `git diff --check` passed. Screens were checked in the desktop browser at 430, 320 and 1280 px, in English and Spanish, and in the light theme.
+- Codex reviewed the book page, Library and Add book, and then Journal and Circle. Confirmed findings were fixed.
+- On dev, Now, Library, Add book search, Journal and Circle opened with the signed-in test account. The owner confirmed the top bar fix on the iPhone.
+
+### Open
+
+1. Owner's iPhone test: keyboard in Add book, swiping back from a book, downloading a catalogue copy, and the audiobook player with the lock screen.
+2. Friend requests, shelves and recommendations were only tested with made-up data, not between two accounts.
+3. Fonts come from Google Fonts. The owner chose to keep this, so offline the app may fall back to Georgia and the system font. That fallback has not been checked with the new layout.
+4. On a fresh load with the reader already open, browser Back leaves the site. Production does this too.
+5. Open Library sometimes supplies a poor cover. *Villette* gets a scanned page.
+6. Production release needs the owner's explicit approval.
+
+### Deploying to dev
+
+Copy `preview` and `functions` to a temporary folder. Replace `config.js` and `sw.js` with the ones served at `https://dev.inkandwhiskers.pages.dev/`, and raise the cache number in `sw.js`. Check that no production project reference is left in the copy, deploy it to the `dev` branch, and confirm the live files did not change.
