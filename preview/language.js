@@ -359,6 +359,9 @@ book|libro
 review|reseña
 reviews|reseñas
 Remove|Quitar
+You’re offline. Showing your last saved library.|No tienes conexión. Esta es tu última biblioteca guardada.
+You’re offline. Connect to save changes.|No tienes conexión. Conéctate para guardar los cambios.
+You’re offline. Connect to see your Circle.|No tienes conexión. Conéctate para ver tu Círculo.
 no reviews yet|sin reseñas todavía
 Could not load this library|No se pudo cargar esta biblioteca
 recommends|recomienda

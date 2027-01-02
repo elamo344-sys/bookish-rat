@@ -35,9 +35,10 @@ function sharedCoverRequest(requests,key,work) {
 }
 
 function openLibraryCoverRequest(path) {
- const request=coverSearchQueue.then(()=>openLibraryJson(path,AbortSignal.timeout(7000)))
- coverSearchQueue=request.catch(()=>{}).then(()=>new Promise(resolve=>setTimeout(resolve,1100)))
- return request
+ // One search starts each second. A slow answer does not hold back the next one.
+ const turn=coverSearchQueue
+ coverSearchQueue=turn.then(()=>new Promise(resolve=>setTimeout(resolve,1100)))
+ return turn.then(()=>openLibraryJson(path,AbortSignal.timeout(7000)))
 }
 
 function storedCoverEntries() {
@@ -48,7 +49,7 @@ function storedCoverEntries() {
 function storeCoverMatch(key,url) {
  const entries=storedCoverEntries()
  entries[key]={url,until:Date.now()+(url?30:3)*86400000}
- const recent=Object.entries(entries).sort((a,b)=>b[1].until-a[1].until).slice(0,200)
+ const recent=Object.entries(entries).sort((a,b)=>b[1].until-a[1].until).slice(0,600)
  try{localStorage.setItem('iw-cover-matches-v2:'+(user?.id||'guest'),JSON.stringify(Object.fromEntries(recent)))}catch{}
 }
 
@@ -76,12 +77,27 @@ function coverTitleMatch(wanted,found){
  return title.length>5&&other.startsWith(title+' ')&&/^(?:de|del|of|or|o) /.test(other.slice(title.length+1))?1:0
 }
 
-let appleCoverQueue=Promise.resolve()
+// Apple allows about 20 searches a minute, so a whole shelf can ask at once and only the rest waits.
+const appleSearchKey='iw-apple-searches',appleSearchLimit=16
+let appleCoverQueue=Promise.resolve(),appleSearchesWaiting=0
+function recentAppleSearches(){
+ let times=[]
+ try{times=JSON.parse(localStorage.getItem(appleSearchKey))||[]}catch{}
+ const now=Date.now()
+ return times.filter(time=>time<=now&&now-time<60000)
+}
+const appleSearchReady=()=>recentAppleSearches().length+appleSearchesWaiting<appleSearchLimit
 function appleCoverSearch(term,country){
- const request=appleCoverQueue.then(()=>searchAppleBookStore(term,country,AbortSignal.timeout(8000)))
- // Apple allows about 20 searches a minute.
- appleCoverQueue=request.catch(()=>{}).then(()=>new Promise(resolve=>setTimeout(resolve,3100)))
- return request
+ appleSearchesWaiting++
+ const turn=appleCoverQueue.then(async()=>{
+  for(let times=recentAppleSearches();times.length>=appleSearchLimit;times=recentAppleSearches())
+   await new Promise(resolve=>setTimeout(resolve,60050-(Date.now()-times[0])))
+  try{localStorage.setItem(appleSearchKey,JSON.stringify([...recentAppleSearches(),Date.now()]))}
+  catch{await new Promise(resolve=>setTimeout(resolve,3100))}
+  appleSearchesWaiting--
+ })
+ appleCoverQueue=turn
+ return turn.then(()=>searchAppleBookStore(term,country,AbortSignal.timeout(8000)))
 }
 
 function automaticCoverMatch({title,author,isbn}) {
@@ -110,9 +126,10 @@ function automaticCoverMatch({title,author,isbn}) {
    if(cover)return cover
   }
   const main=name.split(/[:;(]/)[0].trim()||name
+  const answers={}
   const appleCoverMatch=async(countries,lowest)=>{
    for(const country of countries){
-    const found=await attempt(appleCoverSearch(main+' '+matchAuthor(author),country))
+    const found=await (answers[country]??=attempt(appleCoverSearch(main+' '+matchAuthor(author),country)))
     const best=(found||[]).map(({item,cover})=>({cover,score:sameWriter(author,item.artistName)?coverTitleMatch(title,item.trackName):0}))
      .filter(({score})=>score>=lowest).sort((a,b)=>b.score-a.score)[0]
     const cover=await keep(best?.cover.replace(/\/\d+x\d+bb\./,'/600x600bb.'))
@@ -122,8 +139,10 @@ function automaticCoverMatch({title,author,isbn}) {
   }
   // Open Library shows one cover per work in any language, so a Spanish title asks the Spanish store first.
   const spanish=/[áéíóúñ¿¡]/i.test(title)||/\b(?:el|la|los|las|del|una|y)\b/i.test(title)
-  if(canonical&&writer&&spanish){
-   const cover=await appleCoverMatch(['es'],3)
+  const stores=spanish?['es','us']:['us','es']
+  // Apple answers faster, so it goes first while it still takes searches. Open Library takes the rest meanwhile.
+  if(canonical&&writer&&(spanish||appleSearchReady())){
+   const cover=await appleCoverMatch([stores[0]],3)
    if(cover)return cover
   }
   if(canonical){
@@ -140,13 +159,13 @@ function automaticCoverMatch({title,author,isbn}) {
     if(cover)return cover
    }
    if(writer){
-    const cover=await appleCoverMatch(spanish?['es','us']:['us','es'],1)
+    const cover=await appleCoverMatch(stores,1)
     if(cover)return cover
    }
   }
   // A failed search is not an answer, so only a complete one is remembered.
-  if(failed)coverLookups.delete(key)
-  else storeCoverMatch(key,'')
+  if(failed){coverLookups.delete(key);return saved?.url||''}
+  storeCoverMatch(key,'')
   return ''
  })
 }
@@ -206,7 +225,7 @@ const visibleBookCovers=new IntersectionObserver(entries=>{
   visibleBookCovers.unobserve(target)
   void target.loadCover()
  }
-},{rootMargin:'48px'})
+},{rootMargin:'200px',scrollMargin:'200px'})
 
 class InkBookCover extends HTMLElement {
  static observedAttributes=['cover-title','cover-author','cover-isbn','cover-url','cover-file']

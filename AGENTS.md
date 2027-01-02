@@ -25,7 +25,7 @@ Run `npm ci` and `npm run build` from the web repo root. There is no configured 
 
 ## Collaboration workflow
 
-- `main` is production: a push to it deploys the live site. The redesign is on `claude/bookshelf-redesign`, and hosted dev runs a build of it. Read `docs/HANDOFF.md` for exact status.
+- `main` is production: a push to it deploys the live site. The bookshelf redesign is released there. Read `docs/HANDOFF.md` for exact status.
 - Codex and Claude Code should use separate worktrees and task branches. Keep one owner per file when working in parallel, or agree on separate commits before integrating. Do not edit the same checkout simultaneously.
 - Commit and push reviewable changes to a task branch. Review the diff and build before integrating. Do not force-push shared branches.
 - Update `docs/HANDOFF.md` at session end with what changed, test evidence, open issues, and the next owner. Read it at the next session start.
@@ -34,4 +34,4 @@ Run `npm ci` and `npm run build` from the web repo root. There is no configured 
 
 ## Current focus
 
-The bookshelf redesign is on dev and waiting for the owner's iPhone test. It is not on production. The audiobook player is on production; see `docs/AUDIOBOOK_PLAYER.md`. Open items are in the latest `docs/HANDOFF.md` entry.
+The bookshelf redesign and the audiobook player are on production. Faster covers and offline use are on dev and await a production release. For the player, see `docs/AUDIOBOOK_PLAYER.md`. Open items are in the latest `docs/HANDOFF.md` entry.

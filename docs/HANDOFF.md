@@ -118,4 +118,24 @@ Owner approved. `main` fast-forwarded from `8523ef8` to `6fc021a`; production de
 
 ### Deploying to dev
 
-Copy `preview` and `functions` to a temporary folder. Replace `config.js` and `sw.js` with the ones served at `https://dev.inkandwhiskers.pages.dev/`, and raise the cache number in `sw.js`. Check that no production project reference is left in the copy, deploy it to the `dev` branch, and confirm the live files did not change.
+Copy `preview` and `functions` to a temporary folder. Replace `config.js` with the one served at `https://dev.inkandwhiskers.pages.dev/`. In the copied `sw.js`, change only the cache name to the next `ink-reader-react-dev-v` number. Check that no production project reference is left in the copy, deploy it to the `dev` branch, and confirm the live files did not change.
+
+## 2027-01-02: bookshelf redesign released to production
+
+- The owner tested dev on the iPhone and approved. `main` fast-forwarded from `6fc021a` to `fc9605e`; production deployment `8b3387d4-7a5b-4e3c-b75b-05c33e81eda6`. Rollback target: `fbe47b81-28eb-4607-8fe7-120737925eff`.
+- No database, function or configuration change. Every live file matched the commit, and each screen opened signed out at 430 px. The owner confirmed that production works.
+- Members on the old Garnet colour move to Forest once; other colour choices are kept.
+- Open, and older than the redesign: offline use. `sw.js` matches exact URLs, but `index.html` loads `reader.css`, `shelf.css` and `react-views.js` with `?v=`, so they are never saved for offline. The Supabase script from jsDelivr is not saved either. Found by reading the code, not yet tested.
+
+### Faster covers (on dev, not on production)
+
+- `preview/book-covers.js`: covers were searched one at a time with a pause after each answer. Up to 16 Apple searches a minute now run together, and Apple goes first while it has room. Open Library takes the rest, starting one search a second. Each device keeps 600 matches instead of 200.
+- A 20-book shelf with no saved matches took 24 s before and 3.7 s after, with 16 covers in the first 0.4 s (desktop browser, one run each). With Apple blocked, covers still came from Open Library.
+- On a 45-book shelf the covers on screen came at once. After the first 16, the rest arrive at a little under one a second.
+
+### Offline use and saved cover pictures (on dev, not on production)
+
+- This replaces the offline problem described above. `preview/sw.js` (`ink-reader-react-v6`) ignores `?v=` tags, so they can stay in `index.html`. It also saves the Supabase script, fonts (`ink-fonts-v1`) and the latest 300 cover pictures (`ink-covers-v1`). App files use the saved copy after 4 s without an answer.
+- `preview/cloud.js` keeps the last synced library in `iw-offline-library:<user>` and opens it when there is no connection, or after 6 s without an answer. Library changes are refused offline so an old copy cannot overwrite newer data. Reading progress waits on the device and is sent later. Signing out removes the saved library.
+- Tested in headless Edge with a fake local server: offline reload, expired sign-in, no answer, full storage, reading an EPUB, reconnecting and signing out. The owner confirmed that dev works on their iPhone.
+- The dev site needs its `sw.js` rebuilt from this version with its own cache name. Dev now uses `ink-reader-react-dev-v13`.

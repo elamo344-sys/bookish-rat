@@ -32,12 +32,43 @@ function persistLibrary(state){
  const {goal,tone,faves,look}=state
  localStorage.setItem(storageKey(),JSON.stringify({links,goal,tone,faves,look}))
 }
+let libraryAsked=0,librarySaved=0
 async function fetchLibrary(){
- const id=user.id
+ const id=user.id,asked=++libraryAsked
+ // Without a valid session the server answers with no books instead of an error.
+ if(check(await client.auth.getSession()).session?.user.id!==id)throw Error('Sync unavailable')
  const rows=check(await client.from('books').select('id,data,quotes').eq('owner',id))
+ // A late answer must not replace a newer saved copy.
+ if(user?.id===id&&asked>librarySaved){librarySaved=asked;saveOfflineLibrary(rows)}
+ return withFiles(rows)
+}
+function withFiles(rows){
  const links=JSON.parse(localStorage.getItem(storageKey())||'{}').links||{}
  return rows.map(({id,data,quotes})=>({...data,id,quotes:quotes||'',files:links[id]||[]}))
 }
+
+// The last synced library stays on the device, so a signed-in reader can open it without a connection.
+let offline=false
+const offlineKey=id=>'iw-offline-library:'+id
+const sessionKey=()=>'sb-'+new URL(cfg.url).hostname.split('.')[0]+'-auth-token'
+function saveOfflineLibrary(rows){
+ if(!accountProfile)return
+ const {username,bio,avatar_path}=accountProfile
+ try{localStorage.setItem(offlineKey(user.id),JSON.stringify({profile:{username,bio,avatar_path},rows}))}
+ catch{} // A full device keeps the previous copy.
+}
+function forgetOfflineLibraries(){
+ for(const key of Object.keys(localStorage))if(key.startsWith(offlineKey('')))localStorage.removeItem(key)
+}
+function offlineAccount(){
+ try{
+  const owner=JSON.parse(localStorage.getItem(sessionKey()))?.user
+  const saved=owner?.id&&JSON.parse(localStorage.getItem(offlineKey(owner.id)))
+  return saved?.profile&&Array.isArray(saved.rows)?{owner,...saved}:null
+ }catch{return null}
+}
+const connectionFailed=error=>!navigator.onLine||error?.name==='AuthRetryableFetchError'||
+ /failed to fetch|load failed|networkerror|network request failed|fetch failed/i.test(error?.message||'')
 function scheduleCloud(){
  clearTimeout(cloudTimer)
  cloudTimer=setTimeout(refreshCloud,450)
@@ -50,17 +81,22 @@ async function refreshCloud(){
  try{
   const [fresh,profile]=await Promise.all([
    fetchLibrary(),
-   tab==='Profile'?client.from('profiles').select('username,bio,avatar_path').eq('id',user.id).maybeSingle().then(check):undefined,
+   tab==='Profile'||offline?client.from('profiles').select('username,bio,avatar_path').eq('id',user.id).maybeSingle().then(check):undefined,
   ])
   if(before!==revision||d.open||loadingCloud||document.querySelector('main :focus:is(input,textarea,select)'))return scheduleCloud()
   if(profile!==undefined)accountProfile=profile?await withAvatar(profile):null
   books=data.books=fresh
   if(!['Reader','Friends'].includes(tab)&&!document.body.classList.contains('inReader'))render()
   else renderBookPage()
- }catch{notice(tr('Sync unavailable'))}
+  if(offline){offline=false;invalidateFriends()}
+ }catch{
+  if(offline)setTimeout(scheduleCloud,30000)
+  else notice(tr('Sync unavailable'))
+ }
 }
 async function writeCloud(entries,deleted){
  if(!user)return true
+ if(offline||!navigator.onLine){notice(tr('You’re offline. Connect to save changes.'));scheduleCloud();return false}
  if(!accountProfile){notice(tr('Save your profile first'));return false}
  if(loadingCloud){notice(tr('Saving…'));return false}
  loadingCloud=true;revision++
@@ -156,24 +192,44 @@ window.IWSessionCloud={
   }finally{revision++;loadingCloud=false;scheduleCloud()}
  }
 }
+async function startAccount(){
+ const found=check(await client.auth.getSession()).session?.user||null
+ // A late answer must not replace the saved library that is already open.
+ if(offline)return
+ user=found
+ if(!user)return
+ sessionStorage.removeItem("iw-invite")
+ void loadProfileAccess('invites')
+ void loadProfileAccess('requests')
+ const profile=check(await client.from('profiles').select('username,bio,avatar_path').eq('id',user.id).maybeSingle())
+ const shown=profile?await withAvatar(profile):null
+ if(offline)return
+ accountProfile=shown
+ if(accountProfile)loadFriends().catch(()=>{})
+ const fresh=await fetchLibrary()
+ if(!offline)cloudBooks=fresh
+}
 async function sessionStart(){
  if(client){
-  user=check(await client.auth.getSession()).session?.user||null
+  const saved=offlineAccount()
+  try{
+   if(saved&&!navigator.onLine)throw Error('Failed to fetch')
+   // A phone can say it is online while nothing gets through, so the saved library opens after a short wait.
+   await (saved?Promise.race([startAccount(),new Promise((ok,fail)=>setTimeout(()=>fail(Error('Failed to fetch')),6000))]):startAccount())
+  }catch(error){
+   if(!saved||!connectionFailed(error))throw error
+   offline=true
+   user=saved.owner
+   accountProfile={...saved.profile,avatar_url:''}
+   cloudBooks=withFiles(saved.rows)
+  }
   client.auth.onAuthStateChange((event,session)=>{
+   if(event==='SIGNED_OUT')forgetOfflineLibraries()
    if((session?.user?.id||null)!==(user?.id||null)&&event!=='INITIAL_SESSION'){
     document.body.replaceChildren();location.reload()
    }
   })
-  if(user){
-   sessionStorage.removeItem("iw-invite")
-   void loadProfileAccess('invites')
-   void loadProfileAccess('requests')
-   const profile=check(await client.from('profiles').select('username,bio,avatar_path').eq('id',user.id).maybeSingle())
-   accountProfile=profile?await withAvatar(profile):null
-   if(accountProfile)loadFriends().catch(()=>{})
-   cloudBooks=await fetchLibrary()
-  }
- }
+ }else if(cfg?.url&&localStorage.getItem(sessionKey()))throw Error('Failed to fetch')
  for(const src of ['sessions.js','book-requests.js','notifications.js','book-covers.js','preview.js','reader-view.js','reader.js']){
   await new Promise((ok,fail)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=fail;document.body.append(s)})
  }
@@ -196,6 +252,7 @@ async function sessionStart(){
   })
   window.addEventListener('online',()=>{scheduleCloud();invalidateFriends()})
   if(!accountProfile)go('Profile')
+  if(offline){notice(tr('You’re offline. Showing your last saved library.'));setTimeout(scheduleCloud,3000)}
  }
 }
 async function authenticate(credentials, signup) {
@@ -210,6 +267,7 @@ async function authenticate(credentials, signup) {
 }
 async function signOutAccount(){
  check(await client.auth.signOut({scope:'local'}))
+ forgetOfflineLibraries()
 }
 async function logout(){
  try{await signOutAccount()}catch(error){alert(error.message)}
@@ -251,6 +309,7 @@ sessionStart().catch(err=>{
 async function loadFriends(){
  const id=user.id
  if(friendCache?.id===id&&Date.now()-friendCache.time<15000)return friendCache
+ if(offline||!navigator.onLine)throw Error('You’re offline. Connect to see your Circle.')
  if(friendRequest)return friendRequest
  const request=Promise.all([
   client.from('profiles').select('id,username,bio,avatar_path').neq('id',id),
