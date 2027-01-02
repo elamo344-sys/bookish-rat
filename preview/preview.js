@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const key='iw-edition-2',d=$('dialog'),m=$('main'),nav=$('nav');
+const key='iw-edition-2',d=$('#editor'),m=$('main'),nav=$('nav');
 const alignMobileNav=(()=>{
  const viewport=window.visualViewport
  if(!viewport||!navigator.userAgent.includes('CriOS/'))return ()=>{}
@@ -38,7 +38,7 @@ const catalogue=[
 ['Persuasion','Jane Austen',272,'Classics','Read',272,'You pierce my soul. I am half agony, half hope.'],
 ['The Waves','Virginia Woolf',324,'Modernism','Read',324]
 ].map(([title,author,pages,genre,status='Want to read',progress=0,quotes=''],i)=>({id:crypto.randomUUID(),title,author,pages,genre,shelf:'',status,progress,quotes,rating:i===4?5:i===5?4.5:0,series:i===2?'Dune':'',number:i===2?1:''}));
-let data=loadLibrary()||{books:[],tone:defaultTone,goal:12,faves:[],separateDemoGenres:true},books=data.books;
+let data=loadLibrary()||{books:[],tone:defaultTone,look:lookVersion,goal:12,faves:[],separateDemoGenres:true},books=data.books;
 // Only migrate the original guest seed. The editor adds extra fields to manually created copies.
 if(!user && data.separateDemoGenres && !data.retiredSamples){
  const unchanged=books.filter(book=>!data.faves?.some(k=>k.startsWith(book.id+':')) &&
@@ -50,8 +50,7 @@ if(!user && data.separateDemoGenres && !data.retiredSamples){
 }
 persist();
 let tab='Home',timer;
-let shelfMode='shelf'
-const routes=['Home','Library','Friends','Bookshelves','Journal','Statistics','Profile','Reader'];
+const routes=['Home','Library','Friends','Journal','Statistics','Profile','Reader'];
 const symbols=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21','M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L22 22','M2 21Q2 14 9 14Q16 14 16 21M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M16 4Q22 8 16 11M17 14Q22 15 22 21','M4 3V21M9 3V21M14 4L20 20M2 21H22','M4 6H21M4 12H17M4 18H14','M3 6H10V13L5 19M14 6H21V13L16 19','M4 20V12M12 20V3M20 20V8','M4 21Q4 13 12 13Q20 13 20 21M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0','M4 12h1M12 12h1M20 12h1','M12 3V21M3 12H21','M21 13A9 9 0 1 1 11 3A7 7 0 0 0 21 13Z','M6 6L18 18M6 18L18 6','M9 5L16 12L9 19','M4 12L10 18L21 6','M3 4H21V20H3ZM3 12H21M12 4V20','M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z'];
 const ico=i=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[i]}"/></svg>`;
 const friendButton=document.createElement('button')
@@ -65,7 +64,7 @@ $('#profileButton').before(Object.assign(document.createElement('button'),{
  innerHTML:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 8-3 8-3 10h18c0-2-3-2-3-10m-8 12a2 2 0 0 0 4 0"/></svg><span aria-hidden="true" hidden></span>'
 }))
 $('#profileButton').innerHTML=ico(8)+'<span class="wide">Profile</span>';$('#add').innerHTML=ico(10)+'<span class="wide">Add book</span>';
-function notice(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',1900)}
+function notice(t){if($('#addSheet').open)$('#addSheet').append($('#toast'));$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',1900)}
 function persist(){persistLibrary(data)}
 async function save(obj,deleted){
  if(!await writeCloud(obj?[obj]:[],deleted))return false
@@ -86,10 +85,14 @@ function recordProgressHistory(prior,book,source){
  })
 }
 function go(name,push=true){
- if(name==='Series'){shelfMode='series';name='Bookshelves'}
- else if(name==='Bookshelves')shelfMode='shelf'
+ const bookRoute=/^Book=([\w-]+)$/.exec(name)
+ if(bookRoute){openBookPage(bookRoute[1],push);return}
+ const leftBook=closeBookPage()
+ closeAddBook()
+ // Shelves and series used to be a screen of their own.
+ if(['Series','Bookshelves'].includes(name)){window.IWLibrary.arrange(name==='Series'?'series':'shelf');name='Library'}
  if(name==='Quotes'){name='Journal';window.IWReactRoute.unmount()}
- if(name==='Discover'){addBook();return}if(!routes.includes(name))name='Home';if(push&&name!==tab)history.pushState(null,'','#'+name);d.close();tab=name;if(name==='Library')window.IWLibrary.resetAfterAdd();render();window.scrollTo(0,0)}
+ if(name==='Discover'){addBook();return}if(!routes.includes(name))name='Home';if(push&&(name!==tab||leftBook||history.state?.circle))visit(null,'#'+name);d.close();tab=name;if(name==='Library')window.IWLibrary.clearSearch();render();window.scrollTo(0,0)}
 let bookDialogBaseline=null, pointerOnBackdrop=false, detailsLookupRequest;
 function dialogFormValues(){
  return JSON.stringify([...d.querySelectorAll('form')].map(form=>[...new FormData(form)]))
@@ -126,9 +129,9 @@ function modal(title,body,isBook=false,dismissOnExit=false){
  d.dataset.mode=d.querySelector('#bookform')?'edit':d.querySelector('.findBook')?'search':'other';
  if(wasOpen&&dismissOnExit)d.querySelector('.modalHead button').focus()
 }
-function isDialogBackdrop(event){
- if(event.target!==d)return false;
- const {left,right,top,bottom}=d.getBoundingClientRect();
+function isDialogBackdrop(event,dialog=d){
+ if(event.target!==dialog)return false;
+ const {left,right,top,bottom}=dialog.getBoundingClientRect();
  return event.clientX<left||event.clientX>=right||event.clientY<top||event.clientY>=bottom
 }
 d.addEventListener('pointerdown',event=>{pointerOnBackdrop=isDialogBackdrop(event)});
@@ -154,7 +157,7 @@ d.addEventListener('cancel',event=>{
 d.addEventListener('close',()=>{if(!d.open)detailsLookupRequest?.abort()});
 const row=(i,label,fn)=>`<button class="menu" onclick="${fn}">${ico(i)}<span>${esc(label)}</span>${ico(13)}</button>`;
 function appearance(){
- const tones={Garnet:'#321f31',Forest:'#102a24',Parchment:'#f5efdf',Walnut:'#30201a',Midnight:'#121f34',Burgundy:'#571c2a',Lavender:'#473659',Black:'#000'};
+ const tones={Forest:'#1c3b34',Garnet:'#321f31',Parchment:'#f5efdf',Walnut:'#30201a',Midnight:'#121f34',Burgundy:'#571c2a',Lavender:'#473659',Black:'#000'};
  modal('Reading room colours',Object.entries(tones).map(([v,c])=>`<button class="menu" onclick="setTone('${v}')"><span class="swatch" style="background:${c}"></span><span>${v}</span>${data.tone===v?ico(14):''}</button>`).join('')+'<button class="menu" onclick="switchLanguage()">English / Español</button><p class="fine">Saved in this browser.</p>')
 }
 function setTone(v){data.tone=v;persist();document.documentElement.dataset.tone=v;d.close()}
@@ -174,8 +177,74 @@ function openReadingSessions(id){
  if(user&&book)window.IWReadingSessions.open(book)
 }
 const sessionButton=(id,label='Reading sessions')=>user?`<button class="link" aria-label="Reading sessions" onclick="openReadingSessions('${id}')">${label}</button>`:'';
-function details(id){
- let b=lookup(id);bookModal(b.title,`<div class="reading">${cover(b)}<div><small>${esc(b.status)}</small><p class="by">${esc(b.author)}</p><p>${b.genre?`<span translate="no">${esc(b.genre)}</span>`:''}${b.shelf?`${b.genre?' · ':''}<span>Shelf:</span> <span translate="no">${esc(b.shelf)}</span>`:''} ${b.rating>0?' · ★ '+Number(b.rating):''}</p>${b.files?.length&&!+b.pages?'':`<p>Page ${+b.progress||0}${+b.pages?' of '+Number(b.pages):''}</p><button class="action" onclick="quick('${id}')">Log a page</button>`}</div></div>${fileButtons(b)}<div class="bookActions"><button class="link" onclick="edit('${id}')">Edit book</button></div>${b.review?`<h3>Review</h3><p translate="no">${esc(b.review)}</p>`:''}${b.quotes?`<small>Private notes</small><blockquote>${esc(b.quotes)}</blockquote>`:''}`+row(6,'Add a quote',`note('${id}')`)+`<div class="bookDeleteRow"><button class="bookDelete" onclick="confirmDelete('${id}')">Delete book</button></div>`)
+function details(id){go('Book='+id)}
+// The book page covers the current screen, which stays loaded underneath with its search, filters and scroll position.
+const bookPage=$('#bookPage')
+let bookPageId=null,bookPageReturn=null
+function openBookPage(id,push){
+ const from=!push&&!bookPageId&&history.state?.from
+ if(from&&from!==tab&&routes.includes(from)){tab=from;render()}
+ if(!lookup(id)){
+  closeBookPage()
+  history.replaceState(null,'','#'+tab)
+  notice('Book not found')
+  return
+ }
+ if(push&&bookPageId!==id)visit({from:tab},'#Book='+id)
+ if(!bookPageId)bookPageReturn={scroll:window.scrollY,focus:document.activeElement}
+ d.close()
+ closeAddBook()
+ bookPageId=id
+ document.body.classList.add('inBook')
+ bookPage.hidden=false
+ renderBookPage()
+ window.scrollTo(0,0)
+ bookPage.querySelector('h1').focus({preventScroll:true})
+}
+function closeBookPage(restore=false){
+ if(!bookPageId)return false
+ const {scroll,focus}=bookPageReturn
+ bookPageId=bookPageReturn=null
+ window.IWBookPage.close()
+ bookPage.hidden=true
+ document.body.classList.remove('inBook')
+ if(restore){
+  document.title=screenTitle()
+  if(focus?.isConnected)focus.focus({preventScroll:true})
+  window.scrollTo(0,scroll)
+ }
+ return true
+}
+function renderBookPage(){
+ if(!bookPageId)return
+ const id=bookPageId,book=lookup(id)
+ if(!book){closeBookPage(true);history.replaceState(null,'','#'+tab);return}
+ document.title='Ink & Whiskers · '+book.title
+ window.IWBookPage.render(bookPage,book,{
+  ...viewActions(),copies:window.bookCopies?.(book)||[],
+  notes:journalItems().filter(item=>item.mode==='notes'&&item.book===id),
+  closeBook:()=>{
+   if(history.state?.from){history.back();return}
+   history.replaceState(null,'','#'+tab)
+   closeBookPage(true)
+  },
+  bookMenu,setStatus,addQuote:note,
+  loadBookSessions:bookId=>window.IWSessionCloud.list(bookId,1000),
+  findCopies:searchLibraryCatalogue,
+  downloadCopy:item=>getEdition(item,{preview:false,current:()=>bookPageId===id,readNow:true}),
+  requestCopy:item=>openCatalogueBookRequest({title:item.title,author:item.author}),
+ })
+}
+function bookMenu(id){
+ const book=lookup(id)
+ bookModal(book.title,row(6,'Edit book',`edit('${id}')`)+(book.files||[]).map(file=>row(9,'Manage '+file.kind.toUpperCase(),`manageLocal('${esc(file.id)}')`)).join('')+
+  `<div class="bookDeleteRow"><button class="bookDelete" onclick="confirmDelete('${id}')">Delete book</button></div>`)
+}
+async function setStatus(id,status){
+ const book=lookup(id)
+ const progress=status==='Read'&&+book.pages?+book.pages:book.progress
+ await save({...book,status,progress})
+ render()
 }
 function quick(id){let b=lookup(id);
 bookModal(b.title,`<form><label>Current page${+b.pages?' of '+Number(b.pages):''}<input name="page" type="number" min="0" required ${+b.pages?'max="'+Number(b.pages)+'"':''} value="${+b.progress||0}"></label><button class="action">Save progress</button></form>`);
@@ -193,19 +262,48 @@ function openMainTab(route){
   nav.querySelector('[aria-current=page]')?.focus()
  }
 }
+const navSections={Reader:'Library',Statistics:'Journal'}
 const readerIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 11h8M10 18h4"/></svg>'
 function mainNavigation(){
- const items=[
-  ['Home',0],['Library',1],['Reader',null],['Bookshelves',4,'Shelves'],
-  ['Journal',6],['Statistics',7,null,'extra'],['Friends',3,null,'desktopFriends']
- ]
- return items.map(([route,icon,label,layout])=>`<button class="${layout||''} ${tab===route?'active':''}" ${tab===route?'aria-current="page"':''} onclick="openMainTab('${route}')">${icon===null?readerIcon:ico(icon)}${label||route}</button>`).join('')
+ const items=[['Home',1,'Now'],['Library',4],null,['Journal',readerIcon],['Friends',3,'Circle']]
+ const section=navSections[tab]||tab
+ return items.map(item=>{
+  if(!item)return `<button class="addTab" onclick="addBook()" aria-label="Add book">${ico(10)}<span class="wide">Add book</span></button>`
+  const [route,icon,label]=item
+  return `<button class="${section===route?'active':''}" ${section===route?`aria-current="${tab===route?'page':'true'}"`:''} onclick="openMainTab('${route}')">${typeof icon==='string'?icon:ico(icon)}<span>${label||route}</span></button>`
+ }).join('')
 }
+function profileFace(){
+ const button=$('#profileButton'),name=user&&accountProfile?.username
+ const face=document.createElement('span')
+ face.className='profileFace'
+ if(accountProfile?.avatar_url&&user)face.append(Object.assign(new Image(),{src:accountProfile.avatar_url,alt:''}))
+ else if(name){face.textContent=name.slice(0,1).toUpperCase();face.translate=false}
+ else face.innerHTML=ico(8)
+ button.querySelector('.profileFace')?.remove()
+ button.querySelector('svg')?.remove()
+ button.prepend(face)
+}
+let sheetStepBack=false
+const addSheet=$('#addSheet')
+addSheet.addEventListener('close',()=>{
+ if(addSheet.open)return
+ window.IWAddBook.closed()
+ document.body.append($('#toast'))
+ // Closed without going anywhere: drop the sheet's own history step.
+ if(history.state?.adding){sheetStepBack=true;history.back()}
+})
+addSheet.addEventListener('click',event=>{if(isDialogBackdrop(event,addSheet))addSheet.close()})
+// Opens over the current screen. "Back to search" finds it still open behind the form.
 function addBook(back=false,title=''){
- if(tab!=='Library')go('Library')
  if(d.open)d.close()
- window.IWLibrary.open(!back,title)
+ if(back&&addSheet.open)return
+ window.IWAddBook.open(addSheet,libraryActions(),title)
+ if(!history.state?.adding)history.pushState({...history.state,adding:true},'')
 }
+// Going somewhere from the Add sheet takes the place of the sheet's own history step.
+function visit(state,hash){history[history.state?.adding?'replaceState':'pushState'](state,'',hash)}
+function closeAddBook(){if(addSheet.open)addSheet.close()}
 function note(id){
  if(!books.length){addBook();return}
  modal('Save a passage',`<form><label>Book<select name="book" translate="no">${books.map(b=>`<option value="${b.id}" ${id===b.id?'selected':''}>${esc(b.title)}</option>`).join('')}</select></label><label>Quotation<textarea name="passage" required></textarea></label><label>Page (optional)<input name="page" type="number" min="1"></label><button class="action">Save privately</button></form>`,false,Boolean(id));
@@ -220,12 +318,12 @@ function updateJournal(change){
 }
 function removeNote(id){
  modal('Delete note?',`<p>This removes the note from this device.</p><div class="line"><button onclick="editor.close()">Cancel</button><button class="danger" id="removeNote">Delete note</button></div>`)
- $('#removeNote').onclick=()=>{if(updateJournal(items=>items.filter(x=>x.id!==id))){d.close();renderReactRoute()}}
+ $('#removeNote').onclick=()=>{if(updateJournal(items=>items.filter(x=>x.id!==id))){d.close();renderReactRoute();renderBookPage()}}
 }
-function writeNote(id){
+function writeNote(id,bookId){
  if(!books.length){addBook();return}
  const existing=journalItems().find(item=>item.id===id)
- modal(existing?'Edit note':'New note',`<form><label>Book<select translate="no" name="book">${books.map(b=>`<option value="${b.id}" ${existing?.book===b.id?'selected':''}>${esc(b.title)}</option>`).join('')}</select></label><label>Note<textarea name="body" rows="6" required>${esc(existing?.body)}</textarea></label><p class="fine">Only on this device</p><button class="action">Save note</button></form>`)
+ modal(existing?'Edit note':'New note',`<form><label>Book<select translate="no" name="book">${books.map(b=>`<option value="${b.id}" ${(existing?.book||bookId)===b.id?'selected':''}>${esc(b.title)}</option>`).join('')}</select></label><label>Note<textarea name="body" rows="6" required>${esc(existing?.body)}</textarea></label><p class="fine">Only on this device</p><button class="action">Save note</button></form>`)
  d.querySelector('form').onsubmit=e=>{
   e.preventDefault()
   const v=Object.fromEntries(new FormData(e.target))
@@ -240,17 +338,20 @@ function star(id,index){
  data.faves=favorites.includes(key)?favorites.filter(item=>item!==key):[...favorites,key]
  persist()
  renderReactRoute()
+ renderBookPage()
 }
 function renderReactRoute(previous){
  const root=m.querySelector('[data-react-route]')
  if(!root)return
- window.IWReactRoute.render(root,tab,{
-  books,shelfMode,fold,details,edit,removeNote,star,symbols,statuses,items:tab==='Journal'?journalItems():[],
+ window.IWReactRoute.render(root,tab,viewActions(),previous)
+}
+function viewActions(){
+ return {
+  books,fold,details,edit,removeNote,star,symbols,statuses,items:tab==='Journal'?journalItems():[],
   favorites:data.faves||[],signedIn:Boolean(user),locale:language==='es'?'es-ES':'en-GB',t:tr,
   sampleIndex:book=>catalogue.findIndex(sample=>sameBook(sample,book)),
-  selectShelf:mode=>{shelfMode=mode;renderReactRoute()},
   editShelf:shelfEditor,library:()=>go('Library'),statistics:()=>go('Statistics'),
-  reader:()=>go('Reader'),quotes:()=>go('Quotes'),signIn:()=>go('Profile'),addBook:()=>addBook(),
+  quotes:()=>go('Quotes'),signIn:()=>go('Profile'),addBook:()=>addBook(),findBook:title=>addBook(false,title),
   progress:quick,sessions:openReadingSessions,goal:data.goal,editGoal:goal,openStatus:jumpToStatus,
   activeBookId:user&&lookup(window.IWReadingSessions.activeBookId())?.id,
   loadResume:()=>window.homeReaderEntries?.()||Promise.resolve([]),
@@ -258,13 +359,14 @@ function renderReactRoute(previous){
   addQuote:()=>note(),note:writeNote,
   loadPassages:()=>window.readerJournalPassages?.()||Promise.resolve([]),
   loadSessions:()=>window.IWSessionCloud.listAll(),
+  secondsSince:date=>window.IWSessionCloud.secondsSince(date),spineColours:bookSpineColours,jacketColours,switchLanguage,
   openPassage:item=>openPassage(item.id,item.index,item.offset),
   configured:Boolean(client),accountId:user?.id,profile:accountProfile,inviteCode:inviteCode(),
   authenticate,signOut:signOutAccount,saveProfile:saveAccountProfile,checkInvite,profileAccess,loadProfileAccess,
   appearance,manageInvites,requestInbox:openBookRequestInbox,
   loadFriends,onFriendsChanged,friend:changeFriend,recommend:recommendBook,publicLibrary,
   openProfile:()=>go('Profile'),
- },previous)
+ }
 }
 
 function goal(){modal('Reading goal',`<form><label>Books to finish<input name="goal" type="number" min="1" required value="${data.goal}"></label><button class="action">Set goal</button></form>`);d.querySelector('form').onsubmit=async e=>{e.preventDefault();data.goal=+e.target.goal.value;persist();render();d.close()}}
@@ -275,14 +377,18 @@ function answer(yes){let n=data.requests.shift();if(yes)data.friends.push(n);per
 function friendView(n){modal(n+'’s library',`<small>Sample review</small><div class="reading">${cover(catalogue[n==='Ada'?1:2])}<div><h3>${n==='Ada'?'Emma':'Dune'}</h3><p>${n==='Ada'?'Every reread makes me more fond of Miss Bates.':'I kept turning back to the map.'}</p>★★★★☆</div></div><button class="action" onclick="recommendation('${n}')">Recommend a book</button>`)}
 function profile(){return `<h1>${esc(data.name)}’s <i>profile</i></h1><small>Local preview</small><p>${esc(data.bio)}</p>${row(8,'Edit profile','editProfile()')}${row(7,'Reading statistics',"go('Statistics')")}<section style="margin:25px 0"><h2>Highest rated</h2>${grid(books.filter(b=>+b.rating>0).sort((a,b)=>b.rating-a.rating).slice(0,3))}</section><p class="fine">Preview changes stay in this browser. Sign-in and cloud sync are disabled here.</p>`}
 function editProfile(){modal('Edit profile',`<form><label>Display name<input name="display" maxlength="30" required value="${esc(data.name)}"></label><label>About me<textarea name="bio">${esc(data.bio)}</textarea></label><button class="action">Save in preview</button></form>`);d.querySelector('form').onsubmit=async e=>{e.preventDefault();data.name=e.target.display.value;data.bio=e.target.bio.value;persist();d.close();render()}}
-function jumpToStatus(value){go('Library');window.IWLibrary.status(value)}
+function jumpToStatus(value){window.IWLibrary.arrange('status');go('Library');window.IWLibrary.showGroup(value)}
 function pageHeading(){
- const titles={Home:'Reading <i>room</i>',Reader:'Reader',Bookshelves:'Shelves',Statistics:'Reading <i>statistics</i>'}
- return `<div class="mast"><h1>${titles[tab]||tab}</h1></div>`
+ if(tab==='Home')return '<h1 class="srOnly">Now</h1>'
+ // These two draw their own heading, with a search button in it.
+ if(['Journal','Friends'].includes(tab))return ''
+ const titles={Reader:'On this device',Statistics:'Reading <i>statistics</i>'}
+ return (tab==='Reader'?'<button type="button" class="link backToLibrary" onclick="go(\'Library\')">‹ Library</button>':tab==='Statistics'?'<button type="button" class="link backToLibrary" onclick="go(\'Journal\')">‹ Journal</button>':'')+`<div class="mast"><h1>${titles[tab]||tab}</h1></div>`
 }
+const screenTitle=()=>'Ink & Whiskers · '+tr({Home:'Now',Friends:'Circle',Reader:'On this device'}[tab]||tab)
 function render(){
  const previousLibrary=tab==='Library'?window.IWLibrary.detach():null
- const reactRoute=['Home','Bookshelves','Journal','Statistics','Profile','Friends'].includes(tab)
+ const reactRoute=['Home','Journal','Statistics','Profile','Friends'].includes(tab)
  const previousRoute=reactRoute?window.IWReactRoute.detach(tab):null
  if(!reactRoute)window.IWReactRoute.unmount()
  if(tab!=='Library')window.IWLibrary.unmount()
@@ -293,14 +399,17 @@ function render(){
  const profileButton=$('#profileButton')
  if(tab==='Profile')profileButton.setAttribute('aria-current','page')
  else profileButton.removeAttribute('aria-current')
- document.title='Ink & Whiskers · '+tr(tab==='Home'?'Reading room':tab);
+ document.title=screenTitle();
  document.documentElement.dataset.tone=data.tone||defaultTone;
  nav.innerHTML=mainNavigation();
+ profileFace();
  alignMobileNav()
- m.innerHTML=pageHeading()+({Reader:()=>'<div id="readingDesk" data-react-reader></div>',Home:()=>'<div data-react-route data-react-dashboard></div>',Library:()=>'<div data-react-library></div>',Bookshelves:()=>'<div data-react-route data-react-organize></div>',Journal:()=>'<div data-react-route data-react-organize></div>',Statistics:()=>'<div data-react-route data-react-dashboard></div>',Friends:()=>'<div data-react-route data-react-account></div>',Profile:()=>'<div data-react-route data-react-account></div>'})[tab]();
+ m.innerHTML=pageHeading()+({Reader:()=>'<div id="readingDesk" data-react-reader></div>',Home:()=>'<div data-react-route data-react-dashboard></div>',Library:()=>'<div data-react-library></div>',Journal:()=>'<div data-react-route data-react-organize></div>',Statistics:()=>'<div data-react-route data-react-dashboard></div>',Friends:()=>'<div data-react-route data-react-account></div>',Profile:()=>'<div data-react-route data-react-account></div>'})[tab]();
  if(tab==='Reader')window.renderDesk?.()
  if(tab==='Library')window.IWLibrary.render(m.querySelector('[data-react-library]'),libraryActions(),previousLibrary)
  if(reactRoute)renderReactRoute(previousRoute)
+ renderBookPage()
+ if(window.IWAddBook.isOpen)window.IWAddBook.update(libraryActions())
 }
 render()
 
@@ -343,14 +452,14 @@ function edit(id,seed={}){
   if(!id&&books.some(x=>sameBook(x,v))&&!f.querySelector('[name=duplicate]:checked')){
     err.innerHTML='<label class="duplicate"><input type="checkbox" name="duplicate"> Already in your library. Add another copy?</label>';return
   }
-  delete v.duplicate;if(!await save({...b,...v,id:id||crypto.randomUUID()}))return;if(!id&&tab==='Library')window.IWLibrary.resetAfterAdd();d.close();render()
+  delete v.duplicate;const bookId=id||crypto.randomUUID();if(!await save({...b,...v,id:bookId}))return;d.close();render();if(!id)details(bookId)
  };
  return f;
  }
 function confirmDelete(id){
  const b=lookup(id);if(!b)return;
   modal('Delete book?',`<p>Remove ${esc(b.title)} and its notes from the library? ${b.files?.length?'The downloaded copy will remain on the device shelf.':''}</p><div class="line"><button id="keep">Keep book</button><button class="danger" id="confirmRemove">Delete book</button></div>`);
-  $('#keep').onclick=()=>details(id);
+  $('#keep').onclick=()=>bookPageId===id?d.close():details(id);
   $('#confirmRemove').onclick=async()=>{if(!await save(null,id))return;d.close();render()}
 }
 function matchTitle(title){
@@ -620,7 +729,24 @@ function shelfEditor(){
  modal('Plan a shelf',`<p class="fine">Selected books will move to this shelf.</p><form><label>Shelf name<input name="shelf" required maxlength="70"></label>${books.map(b=>`<label class="check"><input type="checkbox" name="picks" value="${b.id}">${esc(b.title)} <span class="fine">${esc(b.shelf)}</span></label>`).join('')}<div class="sticky"><p class="danger" role="alert"></p><button class="action" style="width:100%">Save shelf</button></div></form>`);
  d.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),picks=f.getAll('picks'),s=f.get('shelf').trim();if(!picks.length||!s){d.querySelector('[role=alert]').textContent='Name your shelf and choose a book.';return}if(!await writeCloud(picks.map(id=>({...lookup(id),shelf:s}))))return;picks.forEach(id=>lookup(id).shelf=s);persist();d.close();render();notice('Shelf saved')}
 }
-window.addEventListener('popstate',()=>go(location.hash.slice(1),false))
+window.addEventListener('popstate',event=>{
+ // The reader also listens, and must not take this step as its own.
+ if(sheetStepBack){sheetStepBack=false;event.stopImmediatePropagation();return}
+ if(addSheet.open&&!history.state?.adding){
+  // Back closes the form on top of the Add sheet first, then the sheet.
+  if(d.open){history.pushState({...history.state,adding:true},'');closeEditor()}
+  else addSheet.close()
+  return
+ }
+ const name=location.hash.slice(1)||'Home'
+ if(bookPageId&&current){
+  // Back from an open book file returns to its book page. The reader closes itself.
+  history.pushState({from:tab},'','#Book='+bookPageId)
+  return
+ }
+ if(bookPageId&&name===tab){closeBookPage(true);return}
+ go(name,false)
+})
 if(location.hash)go(location.hash.slice(1),false)
 window.addEventListener('storage',e=>{
  if(user||e.key!==key||!e.newValue)return

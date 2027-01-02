@@ -1,37 +1,13 @@
 .import{width:100%;margin-bottom:5px}
-.readerIntro{display:flex;align-items:end;justify-content:space-between;gap:20px;padding:4px 2px 22px}
-.readerIntro h2{font-size:clamp(28px,4vw,39px);margin:7px 0}
-.readerIntro p{max-width:48ch;margin-bottom:0}
-.readerIntro .action{flex-shrink:0}
-.readerCurrent{margin-bottom:18px;border-color:color-mix(in srgb,var(--gold) 42%,var(--rule))}
 .readerSrOnly{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
-.readerCurrentEmpty p{margin:0 0 10px}.readerCurrentEmpty .link{margin-left:-11px}
 .readerSectionHeading{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:15px}
 .readerSectionHeading h2{margin-top:5px}
 .readerSectionHeading>span{font:22px var(--serif);color:var(--gold)}
-.readerReadingList{display:grid;gap:0}
-.readerReadingBook{display:grid;grid-template-columns:clamp(70px,12vw,94px) minmax(0,1fr);gap:18px;padding:18px 0;border-top:1px solid var(--rule)}
-.readerReadingBook>.cover,.readerReadingBook>.plate{width:100%}
-.readerReadingBody{min-width:0}
-.readerReadingBody h3,.localBook h3{margin:0}
-.readerReadingBody .openTitle{font-size:clamp(20px,3vw,26px)}
-.readerReadingBody .fine{margin:8px 0}
-.readerCopyStatus{margin-top:11px;color:var(--soft)}
-.readerBookProgress{max-width:320px;margin-top:8px;color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
-.readerBookProgress .meter{margin:7px 0 0;height:4px}
-.readerReadingActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.readerReadingActions button:disabled,.readerEdition button:disabled{opacity:.5;cursor:wait}
-.readerSearchStatus{margin:10px 0 0;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
-.readerSearchStatus:empty{height:0;margin:0;overflow:hidden}
-.readerEditionResults{margin-top:16px;padding:13px 15px;border:1px solid var(--rule);border-radius:8px;background:var(--paper)}
-.readerEditionResults small{margin-bottom:5px}
-.readerEdition{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--rule)}
-.readerEdition>span{min-width:0}.readerEdition .by{margin-top:3px}.readerEdition .link{flex-shrink:0}
+.localBook h3{margin:0}
 .readerImport{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 20px;background:color-mix(in srgb,var(--paper) 60%,var(--tint))}
 .readerImport .import{width:auto;margin:0}.readerImport input,.readerImport .fine,.readerImport #fileStatus{grid-column:1/-1}
 .readerDeviceShelf{margin-top:18px}
-@media(max-width:600px){.readerIntro{display:block}.readerIntro .action{margin-top:18px}.readerImport{display:block}.readerImport .import{width:100%;margin:16px 0 5px}.readerReadingBook{gap:12px}.readerEdition{display:block}.readerEdition .link{margin-top:8px}}
-@media(max-width:380px){.readerReadingBook{grid-template-columns:56px minmax(0,1fr);gap:10px}.readerReadingBody .openTitle{overflow-wrap:anywhere}}
+@media(max-width:600px){.readerImport{display:block}.readerImport .import{width:100%;margin:16px 0 5px}}
 html:has(main[data-view="Reader"]){scroll-padding-block:calc(var(--header-height) + 10px) 110px}
 #readingDesk a{color:var(--gold);text-underline-offset:4px}
 .localBook{display:flex;align-items:center;gap:16px;margin:18px 0}
@@ -120,24 +96,15 @@ html:has(main[data-view="Reader"]){scroll-padding-block:calc(var(--header-height
  nav button{padding-left:14px;border-left:2px solid transparent}
  nav button.active{border-left-color:var(--gold)}
  main{min-width:0;padding:0 clamp(28px,3.8vw,60px) 36px}
- .libraryTools{display:grid;grid-template-columns:minmax(180px,1fr) minmax(320px,47%);gap:15px;margin-bottom:26px}
- .libraryTools .bar{margin:0}.libraryTools .bar select{height:48px}
- #results .grid{grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:32px 24px}
- #results .entry{display:grid;grid-template-columns:60px 1fr auto}
- #results .entry .cover{width:55px}
  .linkedReader .localBook{margin:0}.linkedReader .meter{max-width:380px}
  .mast{margin:24px 0 33px}
  main[data-view=Statistics] .figures{grid-template-columns:repeat(4,1fr);margin:30px 0}
  main[data-view=Statistics] .figures b{font-size:41px}
- main[data-view=Journal]>div.row{max-width:650px}
- main[data-view=Journal] blockquote{font-size:28px;max-width:40ch}
  main[data-view=Profile]>.menu{max-width:520px}
- main[data-view=Friends] .entry{max-width:560px}
- main[data-view=Bookshelves] .grid,main[data-view=Profile] .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+ main[data-view=Profile] .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
  dialog[data-mode=edit],dialog[data-mode=search]{width:min(680px,86vw)}
  #bookform{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
  #bookform>details,#bookform>.sticky,#bookform>label:last-of-type{grid-column:1/-1}
- #found .entry{gap:20px}
  #deviceList .localBook{border-bottom:1px solid var(--rule);padding-bottom:18px}
  #readerPane.hasRail:not([hidden]){grid-template-columns:clamp(210px,23vw,300px) minmax(0,1fr);max-width:1350px;margin:auto}
  .hasRail .chapterRail{display:block;position:relative;grid-row:1/4;grid-column:1;border-right:1px solid var(--rule);padding:36px 22px;overflow:auto}
@@ -201,16 +168,6 @@ header #profileButton[aria-current]{background:var(--tint);box-shadow:inset 0 0 
 @media(min-width:900px){header #profileButton{padding-inline:10px}}
 @media(max-width:500px){header #add{min-width:40px}}
 
-.libraryAdd{margin:0 0 18px;border:1px solid var(--rule);border-radius:12px;padding:0 16px;background:var(--tint)}
-.libraryAdd summary{display:flex;align-items:center;color:var(--gold);gap:10px;cursor:pointer;min-height:54px}
-.libraryAdd summary::-webkit-details-marker{display:none}
-.libraryAdd[open] summary svg{transform:rotate(45deg)}
-.libraryAdd[open]{padding-bottom:12px}
-.libraryAdd .findBook{grid-template-columns:minmax(0,1fr) auto;max-width:640px;margin:0 0 6px}
-.libraryAdd .findBook label{grid-column:1/-1;margin:0}
-.libraryAdd .findBook input{background:var(--paper)}
-.libraryAdd #found{max-height:42dvh;overflow:auto}
-.libraryCollection>.line{margin-bottom:12px}
 .emptyLibrary{border:1px solid var(--rule);border-radius:12px;padding:18px}
 .readingDashboard{display:grid;align-items:start;gap:18px;margin-bottom:24px}
 .dashboardPanel{background:var(--tint);border:1px solid var(--rule);border-radius:12px;padding:clamp(14px,2.4vw,24px)}
@@ -227,9 +184,6 @@ header #profileButton[aria-current]{background:var(--tint);box-shadow:inset 0 0 
 .readingProgressActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .trackingCard h3,.resumePanel h3{margin:0}
 .trackingCard h3 .display{font-size:clamp(21px,4vw,28px)}
-.libraryFilterSummary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin:0 0 14px;color:var(--soft);font-size:13px}
-.shelvesEmpty .link,.journalEmpty .link{margin-left:-11px}
-.journalEmpty p{margin:12px 0 8px}
 .profileAccountActions{margin-top:20px;padding-top:12px;border-top:1px solid var(--rule)}
 .profileAccountActions .link{margin-left:-11px}
 .readerAvatar{width:48px;height:48px;flex:none;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;border-radius:50%;background:var(--paper);border:1px solid var(--rule);color:var(--gold);font:600 23px Georgia,serif}
@@ -241,34 +195,6 @@ header #profileButton[aria-current]{background:var(--tint);box-shadow:inset 0 0 
 .photoPicker input{display:block;max-width:230px;font:inherit;font-size:12px;margin-top:6px}
 .profilePhotoEditor .link{justify-self:start}
 .profilePhotoEditor .fine{margin:0}
-.friendsPage{max-width:920px;margin:24px auto;display:grid;gap:18px}
-.friendsHero{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.friendsHero h2,.friendsSection h2{margin:0}
-.friendsHero .fine{margin:0 0 3px}
-.friendIdentity{display:flex;align-items:center;gap:14px;min-width:0}
-.friendIdentity>div{min-width:0}
-.friendIdentity h3{margin:0;font-size:19px;overflow-wrap:anywhere}
-.friendIdentity p{margin:4px 0 0;overflow-wrap:anywhere}
-.friendsSection{padding-block:20px}
-.friendCount{display:inline-flex;justify-content:center;align-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:20px;background:var(--paper);color:var(--soft);font:600 13px system-ui;vertical-align:middle}
-.friendList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:12px;margin-top:16px}
-.friendCard{min-width:0;border:1px solid var(--rule);border-radius:11px;padding:16px;background:var(--paper)}
-.friendCard .friendIdentity{align-items:flex-start}
-.friendCard .friendIdentity p{color:var(--soft);font-size:14px;line-height:1.45}
-.friendActions{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;margin-top:14px}
-.friendActions .link{min-height:40px}
-.friendActions .action{padding:9px 13px}
-.friendConfirm{display:flex;align-items:center;flex-wrap:wrap;gap:3px;font-size:13px}
-.friendsSectionHead{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
-.friendsSectionHead p{margin:5px 0 0}
-.friendSearch{font-size:13px;min-width:min(240px,100%)}
-.friendSearch input{display:block;margin-top:5px;width:100%}
-.friendRecommendation,.friendLibrary .book{padding:14px 0;border-top:1px solid var(--rule)}
-.friendRecommendation:first-of-type{margin-top:12px}
-.friendRecommendation h3{margin:0 0 5px}
-.friendRecommendation p{margin:0 0 7px}
-.friendLibrary .friendIdentity{margin:12px 0 20px}
-.friendCard form{margin-top:12px}
 #homeResume:not(:empty){display:grid;gap:18px;margin-bottom:18px}
 .resumePanel .localBook{align-items:flex-start;margin:12px 0 0;gap:clamp(9px,2vw,18px)}
 .resumePanel .localBook>.cover,.resumePanel .localBook>.plate{width:clamp(64px,18vw,100px);flex-shrink:0}
@@ -280,14 +206,13 @@ header #profileButton[aria-current]{background:var(--tint);box-shadow:inset 0 0 
 .readerFormat{margin-top:5px}
 .listen>.cover{width:135px;margin:0 auto 28px}
 .dashboardPanel .link{min-height:44px}
-.journalStatistics{margin-top:18px;border-top:1px solid var(--rule)}
-.journalContents input,.libraryCollection input,.libraryCollection select,.account input,.account textarea{background:var(--paper)}
-#readingDesk,.statsGoal,.profileSettings,#shelfView{margin-bottom:18px}
+.account input,.account textarea{background:var(--paper)}
+#readingDesk,.statsGoal,.profileSettings{margin-bottom:18px}
 #readingDesk,.account,.profileSettings{max-width:none}
 main .account{margin:0 0 18px}
 .profileSettings .menu{border:0;padding:0}
 .readerImport p:last-child:empty{display:none}
-#deviceList:not(:empty),#shelfView .dashboardPanel+.dashboardPanel,#shelfView>.menu+.dashboardPanel{margin-top:18px}
+#deviceList:not(:empty){margin-top:18px}
 .readerProgressMeta{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px;flex-basis:100%;color:var(--soft);font-size:12px;padding:4px 0}
 .readerProgressMeta span:empty{display:none}
 .completionChoices{display:grid;gap:8px;margin:12px 0}
@@ -301,28 +226,6 @@ main .account{margin:0 0 18px}
  .readingDashboard:has(#homeTracking:not([hidden])){grid-template-columns:1.2fr 1fr}
  .readingDashboard>.quote{grid-column:1/-1}
 }
-.journalEntry{border-bottom:1px solid var(--rule);padding:20px 0;overflow-wrap:anywhere}
-.journalEntry .display{display:block;font-size:22px;margin-top:8px}
-.journalEntry p{white-space:pre-wrap;line-height:1.55}
-.journalContents>.row{margin-bottom:14px}
-.journalTools:not(:empty){gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.sessionTotals{display:flex;flex-wrap:wrap;gap:12px;padding:12px 0 18px;border-bottom:1px solid var(--rule)}
-.sessionTotals>span{display:grid;gap:2px;min-width:100px;padding-right:24px}
-.sessionTotals strong{font-size:21px;font-weight:650;font-variant-numeric:tabular-nums}
-.sessionTotals small,.sessionBookTitle small{color:var(--soft)}
-.sessionBook{border-bottom:1px solid var(--rule)}
-.sessionBook summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 4px;cursor:pointer;list-style:none}
-.sessionBook summary::-webkit-details-marker{display:none}
-.sessionBook summary::before{content:'›';font-size:22px;color:var(--gold);transition:transform .15s}
-.sessionBook[open] summary::before{transform:rotate(90deg)}
-.sessionBookTitle{display:grid;gap:3px;flex:1;min-width:0;font-size:18px}
-.sessionBookTitle small{font-size:13px}
-.sessionBookMeta{color:var(--soft);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
-.sessionBookHistory{padding:0 4px 16px 27px}
-.sessionBookHistory ul{list-style:none;margin:10px 0 0;padding:0}
-.sessionBookHistory li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:8px 0;border-top:1px solid var(--rule);font-size:13px}
-.sessionBookHistory li span:last-child{text-align:right}
-@media(max-width:600px){.sessionBook summary{align-items:flex-start}.sessionBookMeta{max-width:110px}.sessionBookHistory li span:last-child{text-align:left}}
 header #friendButton{display:none}
 header #notificationsButton{position:relative;display:inline-flex;align-items:center;justify-content:center}
 header #notificationsButton[hidden]{display:none}

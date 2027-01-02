@@ -23,7 +23,7 @@ const allowed=['epub','pdf','txt','mp3','m4b','m4a','ogg','wav']
 const isAudio=b=>!['pdf','epub','txt'].includes(b.kind)
 let current=null,readingFont=Number(localStorage.getItem('iw-size'))||20
 const openBookKey='iw-open-book'+(user?':'+user.id:'')
-function refreshShelf(){if(tab==="Reader")renderDesk();else syncLocalUI()}
+function refreshShelf(){if(tab==="Reader")renderDesk();else syncLocalUI();renderBookPage()}
 async function renderDesk(){
  const node=$('#readingDesk')
  if(!node||tab!=='Reader')return
@@ -229,7 +229,7 @@ async function closeLocal(finished=false){
  if(x.url)URL.revokeObjectURL(x.url)
  if(x.pdf)x.pdf.destroy()
  d.close();window.IWReader.close();pane.classList.remove('hasRail');pane.hidden=true;document.body.classList.remove('inReader')
- if(tab==='Reader')await renderDesk();else render()
+ if(tab==='Reader'){renderBookPage();await renderDesk()}else render()
 }
 let readerOpenRequest=0
 async function openLocal(id){
@@ -239,6 +239,7 @@ async function openLocal(id){
   const b=await disk('get',id)
   if(request!==readerOpenRequest)return
   if(!b){sessionStorage.removeItem(openBookKey);notice('Copy unavailable on this device');return}
+  closeAddBook()
   if(current)await closeLocal()
   if(request!==readerOpenRequest)return
   const lib=linked(id)
@@ -350,7 +351,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('online',()=>void flushReaderProgress())
 window.addEventListener('popstate',()=>{if(current)closeLocal()})
 document.addEventListener('keydown',e=>{if(!current||d.open)return;if(e.key==='Escape')closeLocal();else if(!current.audio&&['ArrowLeft','ArrowRight'].includes(e.key))turnPage(e.key==='ArrowRight'?1:-1)})
-if(tab==='Reader')renderDesk()
+if(tab==='Reader')renderDesk();renderBookPage()
 if(sessionStorage.getItem(openBookKey))void openLocal(sessionStorage.getItem(openBookKey))
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 
@@ -358,18 +359,29 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 function syncLocalUI(){
  if(tab==='Home'||tab==='Journal')renderReactRoute()
 }
+function filePlace(file,position){
+ const page=position.pagePosition?.filePage
+ return isAudio(file)?clock(position.offset):page?`Page ${page} of ${position.pagePosition.filePages}`:position.percent+'%'
+}
+function bookCopies(book){
+ return (book.files||[]).map(file=>{
+  const position=loc(file.id)
+  return {id:file.id,kind:file.kind,audio:isAudio(file),started:Boolean(position.started),
+   percent:position.percent||0,time:position.time||0,place:position.started?filePlace(file,position):''}
+ })
+}
 async function homeReaderEntries(){
  const items=await disk('getAll')
  const recent=items.map(file=>({file,position:loc(file.id),audio:isAudio(file)}))
   .filter(({position})=>position.started&&position.percent<100)
   .sort((a,b)=>b.position.time-a.position.time)
- return [recent.find(item=>!item.audio),recent.find(item=>item.audio)].filter(Boolean).map(({file,position,audio})=>{
-  const page=position.pagePosition?.filePage
-  const label=audio?clock(position.offset):page?`Page ${page} of ${position.pagePosition.filePages}`:position.percent+'%'
+ const latest=[recent.find(item=>!item.audio),recent.find(item=>item.audio)]
+ return recent.filter(item=>latest.includes(item)||linked(item.file.id)?.status==='Reading').map(({file,position,audio})=>{
+  const label=filePlace(file,position)
   return {
    id:file.id,bookId:linked(file.id)?.id,title:file.title,author:file.author,cover:file.cover,isbn:file.isbn,
    kind:file.kind,files:[{id:file.id,kind:file.kind}],
-   audio,percent:position.percent,resume:(audio?'Resume listening':'Resume')+' · '+label,
+   audio,percent:position.percent,place:label,resume:(audio?'Resume listening':'Resume')+' · '+label,
   }
  })
 }
@@ -491,12 +503,6 @@ async function syncProgress(id){
  if(+b.pages&&b.status!=='Read')b.progress=Math.floor(b.pages*p.percent/100)
  else if(+b.pages)b.progress=+b.pages
  if(await save(b)&&!current&&!d.open)render()
-}
-function fileButtons(b){
- return (b.files||[]).map(f=>{
- const audio=isAudio(f),p=loc(f.id)
- return `<button class="action linkedAction" onclick="editor.close();openLocal('${f.id}')">${audio?'Listen':'Read'} ${esc(f.kind.toUpperCase())} ${p.started?'· '+p.percent+'%':''}</button>`
- }).join('')
 }
 async function libraryFromFile(id){
  const b=linked(id)

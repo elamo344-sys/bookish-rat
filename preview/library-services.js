@@ -1,10 +1,7 @@
 // Shared catalogue, editor and reader operations used by the React Library.
 function libraryActions() {
  const translations={
-  'Searching catalogue…':'Buscando en el catálogo…',
   'Catalogue unavailable. Try again.':'El catálogo no está disponible. Vuelve a intentarlo.',
-  'Available to download':'Disponibles para descargar',
-  'Download & add':'Descargar y añadir',
   'Download again':'Volver a descargar',
   'Preview':'Vista previa',
   'Listen':'Escuchar',
@@ -15,7 +12,10 @@ function libraryActions() {
  return {
   books,statuses,symbols,fold,sameBook,details,catalogue:searchLibraryCatalogue,
   signedIn:Boolean(user),accountId:user?.id,
-  signIn:()=>go('Profile'),manual:()=>edit(),
+  signIn:()=>go('Profile'),manual:title=>edit(null,title?{title}:{}),
+  addBook:()=>addBook(),editShelf:shelfEditor,deviceFiles:()=>go('Reader'),
+  importFile:file=>importLocal(file),importTypes:()=>allowed.map(type=>'.'+type).join(','),
+  spineColours:bookSpineColours,jacketColours,
   sampleIndex:book=>catalogue.findIndex(sample=>sameBook(sample,book)),
   translate:(message,format=false)=>language==='es'&&format&&translations[message]||tr(message),
   openLibraryDetails:openLibraryBookDetails,

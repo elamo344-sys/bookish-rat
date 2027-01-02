@@ -295,7 +295,7 @@
    if(dialog.open)return
    const wasSession=panel.isConnected
    close()
-   if(wasSession&&tab==='Home')render()
+   if(wasSession&&(tab==='Home'||bookPageId))render()
   }
   const ticker=setInterval(()=>{
    if(!isOpen()){close();return}

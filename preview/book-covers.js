@@ -9,6 +9,17 @@ function bookCoverAttributes(book) {
  }
 }
 
+// Cloth colours for books without a usable cover. The same book always gets the same one.
+const jacketPalette=[
+ ['#24386b','#f1e6c8'],['#e9c452','#2a2f52'],['#a3202d','#fbe6cb'],['#1b7074','#ffffff'],['#eab4ac','#5f2536'],
+ ['#6a4378','#f6e2ff'],['#d9d2bd','#2b2b22'],['#2f4f86','#ffffff'],['#93a65e','#14180a'],['#e58a3c','#3d120b'],
+]
+function jacketColours(title,author){
+ let hash=0
+ for(const letter of (title||'')+(author||''))hash=(hash*31+letter.codePointAt(0))>>>0
+ return jacketPalette[hash%jacketPalette.length]
+}
+
 const coverLookups=new Map()
 const embeddedCovers=new Map()
 let coverSearchQueue=Promise.resolve()
@@ -30,7 +41,7 @@ function openLibraryCoverRequest(path) {
 }
 
 function storedCoverEntries() {
- try{return JSON.parse(localStorage.getItem('iw-cover-matches-v1:'+(user?.id||'guest'))||'{}')}
+ try{return JSON.parse(localStorage.getItem('iw-cover-matches-v2:'+(user?.id||'guest'))||'{}')}
  catch{return {}}
 }
 
@@ -38,16 +49,45 @@ function storeCoverMatch(key,url) {
  const entries=storedCoverEntries()
  entries[key]={url,until:Date.now()+(url?30:3)*86400000}
  const recent=Object.entries(entries).sort((a,b)=>b[1].until-a[1].until).slice(0,200)
- try{localStorage.setItem('iw-cover-matches-v1:'+(user?.id||'guest'),JSON.stringify(Object.fromEntries(recent)))}catch{}
+ try{localStorage.setItem('iw-cover-matches-v2:'+(user?.id||'guest'),JSON.stringify(Object.fromEntries(recent)))}catch{}
+}
+
+const coverNames=author=>metadataWords(matchAuthor(author||'')).split(' ').filter(Boolean)
+
+// "Miguel de Cervantes" and "Miguel de Cervantes Saavedra", or "J. Austen" and "Jane Austen", are the same writer.
+function sameWriter(one,other){
+ const a=coverNames(one),b=coverNames(other)
+ if(!a.length||!b.length)return false
+ const [short,long]=a.length<=b.length?[a,b]:[b,a]
+ if(short.length>1&&short.every(word=>long.includes(word)))return true
+ return short.length>1&&short.at(-1)===long.at(-1)&&short[0][0]===long[0][0]&&(short[0].length===1||long[0].length===1)
+}
+
+const differentWork=/\b(graphic novel|comic|manga|abridged|adaptation|adaptacion|novela grafica|resumen|summary|study guide|sparknotes|cliffsnotes|analysis|analisis|companion|collection|omnibus|pack|guia de lectura)\b/
+
+// 3: same title, 2: one of them only adds a subtitle, 1: a fuller name such as "Don Quijote de la Mancha", 0: another book.
+function coverTitleMatch(wanted,found){
+ const title=metadataWords(matchTitle(wanted)),other=metadataWords(matchTitle(found))
+ if(!title||!other||differentWork.test(metadataWords(found))!==differentWork.test(metadataWords(wanted)))return 0
+ if(title===other)return 3
+ const main=text=>metadataWords(matchTitle(text).split(/[:;(]| [-–—] /)[0])
+ // Two different subtitles are two different books, often from one series.
+ if(main(wanted)===main(found)&&(title===main(wanted)||other===main(found)))return 2
+ return title.length>5&&other.startsWith(title+' ')&&/^(?:de|del|of|or|o) /.test(other.slice(title.length+1))?1:0
+}
+
+let appleCoverQueue=Promise.resolve()
+function appleCoverSearch(term,country){
+ const request=appleCoverQueue.then(()=>searchAppleBookStore(term,country,AbortSignal.timeout(8000)))
+ // Apple allows about 20 searches a minute.
+ appleCoverQueue=request.catch(()=>{}).then(()=>new Promise(resolve=>setTimeout(resolve,3100)))
+ return request
 }
 
 function automaticCoverMatch({title,author,isbn}) {
- const full=matchTitle(title.trim())
- const [main,...subtitle]=full.split(':')
- const differentWork=/\b(graphic novel|abridged|adaptation|adaptacion|novela grafica|resumen|summary|collection|omnibus)\b/
- const name=(differentWork.test(metadataWords(subtitle.join(':')))?full:main).trim()
+ const name=matchTitle(title.trim())
  const canonical=metadataWords(name)
- const writer=metadataWords(matchAuthor(author))
+ const writer=coverNames(author).join(' ')
  const edition=isbn.replace(/[-\s]/g,'').toUpperCase()
  const identifier=/^(?:97[89]\d{10}|\d{9}[0-9X])$/.test(edition)?edition:''
  if(!canonical&&!identifier)return Promise.resolve('')
@@ -55,26 +95,59 @@ function automaticCoverMatch({title,author,isbn}) {
  const saved=storedCoverEntries()[key]
  if(saved?.until>Date.now())return Promise.resolve(saved.url)
  return sharedCoverRequest(coverLookups,key,async()=>{
-  const checkCover=async id=>{
-   if(!Number.isSafeInteger(id)||id<=0)return ''
-   const url=`https://covers.openlibrary.org/b/id/${id}-M.jpg?default=false`
-   return await loadsCover(url,AbortSignal.timeout(5000))?url:''
+  let failed=false
+  const attempt=work=>work.catch(()=>{failed=true;return null})
+  const keep=async url=>{
+   if(!url||!await loadsCover(url,AbortSignal.timeout(6000)))return ''
+   storeCoverMatch(key,url)
+   return url
   }
+  const openLibraryImage=id=>Number.isSafeInteger(id)&&id>0?`https://covers.openlibrary.org/b/id/${id}-L.jpg?default=false`:''
   if(identifier){
    // ISBN resolves a specific edition, including its language and jacket.
-   const response=await openLibraryCoverRequest('/isbn/'+identifier+'.json').catch(()=>null)
-   const cover=await checkCover(response?.covers?.find(id=>Number.isSafeInteger(id)&&id>0))
-   if(cover){storeCoverMatch(key,cover);return cover}
+   const response=await attempt(openLibraryCoverRequest('/isbn/'+identifier+'.json'))
+   const cover=await keep(openLibraryImage(response?.covers?.find(id=>Number.isSafeInteger(id)&&id>0)))
+   if(cover)return cover
   }
-  if(!canonical)return ''
-  const query=new URLSearchParams({title:name,fields:'title,author_name,key,cover_i,edition_count',limit:'12'})
-  const {docs=[]}=await openLibraryCoverRequest('/search.json?'+query)
-  const candidates=docs.filter(work=>typeof work.title==='string'&&metadataWords(matchTitle(work.title))===canonical)
-  const matches=writer?candidates.filter(work=>work.author_name?.some(name=>metadataWords(name)===writer)):candidates
-  const match=writer?selectOpenLibraryWork(matches,''):matches.length===1?matches[0]:null
-  const cover=await checkCover(match?.cover_i)
-  storeCoverMatch(key,cover)
-  return cover
+  const main=name.split(/[:;(]/)[0].trim()||name
+  const appleCoverMatch=async(countries,lowest)=>{
+   for(const country of countries){
+    const found=await attempt(appleCoverSearch(main+' '+matchAuthor(author),country))
+    const best=(found||[]).map(({item,cover})=>({cover,score:sameWriter(author,item.artistName)?coverTitleMatch(title,item.trackName):0}))
+     .filter(({score})=>score>=lowest).sort((a,b)=>b.score-a.score)[0]
+    const cover=await keep(best?.cover.replace(/\/\d+x\d+bb\./,'/600x600bb.'))
+    if(cover)return cover
+   }
+   return ''
+  }
+  // Open Library shows one cover per work in any language, so a Spanish title asks the Spanish store first.
+  const spanish=/[áéíóúñ¿¡]/i.test(title)||/\b(?:el|la|los|las|del|una|y)\b/i.test(title)
+  if(canonical&&writer&&spanish){
+   const cover=await appleCoverMatch(['es'],3)
+   if(cover)return cover
+  }
+  if(canonical){
+   const query=new URLSearchParams({title:main,fields:'title,author_name,cover_i,edition_count',limit:'20'})
+   if(writer)query.set('author',matchAuthor(author))
+   const docs=(await attempt(openLibraryCoverRequest('/search.json?'+query)))?.docs||[]
+   const ranked=docs.filter(work=>typeof work.title==='string').map(work=>({work,score:coverTitleMatch(title,work.title)}))
+    .filter(({work,score})=>score&&(writer?work.author_name?.some(other=>sameWriter(author,other)):score===3))
+    .sort((a,b)=>b.score-a.score||(b.work.edition_count||0)-(a.work.edition_count||0))
+   // Without an author, only a title that one writer uses is safe to match.
+   const known=writer||new Set(ranked.map(({work})=>work.author_name?.[0])).size===1
+   for(const {work} of known?ranked.filter(({work,score})=>score===ranked[0].score&&work.cover_i>0).slice(0,3):[]){
+    const cover=await keep(openLibraryImage(work.cover_i))
+    if(cover)return cover
+   }
+   if(writer){
+    const cover=await appleCoverMatch(spanish?['es','us']:['us','es'],1)
+    if(cover)return cover
+   }
+  }
+  // A failed search is not an answer, so only a complete one is remembered.
+  if(failed)coverLookups.delete(key)
+  else storeCoverMatch(key,'')
+  return ''
  })
 }
 
@@ -101,6 +174,30 @@ async function pdfJacket(book){
   await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
   return canvas.toDataURL('image/jpeg',.85)
  }finally{await pdf.destroy()}
+}
+
+// A spine takes its colours from the same cover the book shows, when the browser may read it.
+const spineColours=new Map()
+function bookSpineColours(book){
+ const key=JSON.stringify(bookCoverAttributes(book))
+ return sharedCoverRequest(spineColours,key,async()=>{
+  const local=bookCoverAttributes(book)['cover-file']
+  const sources=[()=>book.cover,()=>deviceBookCover(local),
+   ()=>automaticCoverMatch({title:book.title||'',author:book.author||'',isbn:book.isbn||''})]
+  for(const source of sources){
+   const url=await Promise.resolve(source()).catch(()=>'')
+   if(!url)continue
+   const img=new Image()
+   img.crossOrigin='anonymous'
+   img.referrerPolicy='no-referrer'
+   img.src=url
+   try{
+    await img.decode()
+    if(img.naturalWidth>1)return window.IWReader.coverColour(img)
+   }catch{}
+  }
+  return null
+ })
 }
 
 const visibleBookCovers=new IntersectionObserver(entries=>{
@@ -135,6 +232,9 @@ class InkBookCover extends HTMLElement {
   this.signature=signature
   this.revision=(this.revision||0)+1
   this.dataset.coverSource='generated'
+  const [cloth,ink]=jacketColours(this.getAttribute('cover-title'),this.getAttribute('cover-author'))
+  this.style.setProperty('--jacket',cloth)
+  this.style.setProperty('--jacket-ink',ink)
   this.setAttribute('aria-hidden','true')
   const title=document.createElement('span')
   title.textContent=this.getAttribute('cover-title')

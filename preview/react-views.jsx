@@ -1,3 +1,5 @@
 import './library.jsx'
 import './reader.jsx'
 import './organize.jsx'
+import './book-page.jsx'
+import './add-book.jsx'

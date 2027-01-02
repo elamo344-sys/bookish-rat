@@ -118,6 +118,46 @@ Wide|Amplios
 Monospace|Monoespaciada
 Home|Inicio
 Library|Biblioteca
+‹ Library|‹ Biblioteca
+Files on this device|Archivos en este dispositivo
+Covers|Portadas
+Spines|Lomos
+List|Lista
+Show books as|Mostrar los libros como
+Arrange shelves by|Ordenar las estanterías por
+No status|Sin estado
+Not on a shelf|Sin estantería
+Not in a series|Sin serie
+Get|Descargar
+Open|Abrir
+Add to your shelves|Añade a tus estanterías
+Ready to read or listen|Listos para leer o escuchar
+Track only, no file yet|Solo seguimiento, sin archivo
+Other ways to add|Otras formas de añadir
+Not there?|¿No aparece?
+Import from this device|Importar desde este dispositivo
+Ask an admin for it|Pedírselo al administrador
+Request an ebook or audiobook|Solicita un ebook o audiolibro
+Get ebooks and audiobooks from the catalogue|Consigue ebooks y audiolibros del catálogo
+Type it in|Escribirlo a mano
+Only the title is needed|Solo hace falta el título
+Read book|Leer libro
+Back|Volver
+Book options|Opciones del libro
+Book not found|No se encontró el libro
+Time together|Tiempo juntos
+Timer and sessions|Cronómetro y sesiones
+Last seven days|Últimos siete días
+No progress yet|Sin progreso todavía
+Lines you want to keep. Only you can see them.|Frases que quieres guardar. Solo tú puedes verlas.
+Write a review|Escribir una reseña
+Show fewer|Mostrar menos
+Reviews are public.|Las reseñas son públicas.
+Now|Ahora
+Circle|Círculo
+Reading now|Leyendo ahora
+this week|esta semana
+Nothing open yet. Pick a book and start reading.|Aún no tienes lecturas abiertas. Elige un libro y empieza a leer.
 Reader|Lectura
 Friends|Amigos
 Bookshelves|Estanterías
@@ -304,6 +344,34 @@ Find a passage|Buscar un fragmento
 Search quotes|Buscar citas
 Private · On this device|Solo tú puedes ver estas citas
 Private|Solo tú puedes ver estas citas
+All|Todo
+in the last seven days|en los últimos siete días
+All statistics|Todas las estadísticas
+Close search|Cerrar búsqueda
+Read for|Lectura de
+Progress|Progreso
+Open in reader|Abrir en el lector
+Quotes and reviews|Citas y reseñas
+Your quotes, notes, reviews and reading sessions will appear here.|Aquí aparecerán tus citas, notas, reseñas y sesiones de lectura.
+Show more|Mostrar más
+‹ Journal|‹ Diario
+book|libro
+review|reseña
+reviews|reseñas
+Remove|Quitar
+no reviews yet|sin reseñas todavía
+Could not load this library|No se pudo cargar esta biblioteca
+recommends|recomienda
+View in your library|Ver en tu biblioteca
+Put on my shelf|Añadir a mi estantería
+Other books|Otros libros
+wants to be friends|te pide amistad
+Accept|Aceptar
+Decline|Rechazar
+All recommendations|Todas las recomendaciones
+Friends’ shelves|Las estanterías de tus amistades
+Your reading circle starts here.|Tu círculo de lectura empieza aquí.
+Waiting for an answer|Pendientes de respuesta
 Starred only|Solo favoritas
 Show all|Mostrar todo
 Reading goal|Objetivo de lectura
@@ -550,9 +618,9 @@ function switchLanguage(){
  localStorage.setItem('iw-language',language)
  applyLanguage()
  document.dispatchEvent(new Event('iw-language-change'))
- if(typeof tab!=='undefined')document.title='Ink & Whiskers · '+tr(tab==='Home'?'Reading room':tab)
+ if(typeof tab!=='undefined')document.title='Ink & Whiskers · '+tr({Home:'Now',Friends:'Circle'}[tab]||tab)
  if(typeof current!=='undefined'&&current)renderReaderView(current)
- if(typeof render==='function'&&!document.querySelector('dialog[open],main form:focus-within')&&['Home','Library','Reader','Bookshelves','Journal','Statistics','Profile','Friends'].includes(tab))render()
+ if(typeof render==='function'&&!document.querySelector('dialog[open],main form:focus-within')&&['Home','Library','Reader','Journal','Statistics','Profile','Friends'].includes(tab))render()
 }
 document.querySelector('#language').onclick=switchLanguage
 applyLanguage()

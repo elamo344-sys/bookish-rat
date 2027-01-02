@@ -1,181 +1,75 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { Cover, Icon } from './library.jsx'
 import { Home, Statistics } from './dashboard.jsx'
-import { Friends, Profile } from './account.jsx'
+import { Profile } from './account.jsx'
+import { Friends } from './circle.jsx'
+import { WeekBars, duration, lastSevenDays } from './book-page.jsx'
 
-const shelfViews = [['shelf', 'My shelves'], ['genre', 'By genre'], ['series', 'Series']]
-const journalViews = [['quotes', 'Quotes'], ['notes', 'Notes'], ['reviews', 'Reviews'], ['history', 'Progress history'], ['sessions', 'Sessions']]
+const journalViews = [['all', 'All'], ['quotes', 'Quotes'], ['notes', 'Notes'], ['reviews', 'Reviews'], ['sessions', 'Sessions']]
+const pageSize = 40
 
-function Tabs({ options, label, active, select, t }) {
-  return <div className="shelfViews" role="group" aria-label={t(label)}>
-    {options.map(([value, name]) => <button key={value} type="button" aria-pressed={value === active}
-      onClick={() => select(value)}>{t(name)}</button>)}
-  </div>
-}
-
-function MenuRow({ icon, label, onClick, actions }) {
-  return <button type="button" className="menu" onClick={onClick}>
-    <Icon path={actions.symbols[icon]} /><span>{actions.t(label)}</span><Icon path={actions.symbols[13]} />
-  </button>
-}
-
-function ShelfBook({ book, actions, list = false }) {
-  const { t } = actions
-  const files = book.files?.map(file => file.kind)
-  const badge = files?.length ? <small className="deviceLabel">{files.join(' · ')} · {t('On device')}</small> : null
-  return <button type="button" className={list ? 'entry' : 'tile'} onClick={() => actions.details(book.id)}>
-    <Cover book={book} sampleIndex={actions.sampleIndex(book)} />
-    {list ? <>
-      <span><span className="display" style={{ fontSize: 20 }}>{book.title}</span><br />
-        <span className="fine">{[book.author, t(book.status)].filter(Boolean).join(' · ')}</span>{badge}</span>
-      <Icon path={actions.symbols[13]} />
-    </> : <><strong>{book.title}</strong><em>{book.author}</em>{badge}</>}
-  </button>
-}
-
-function groupBooks(books, field, fold) {
-  const groups = new Map()
-  for (const book of books) {
-    const name = field === 'series' ? book.series : book[field]?.trim()
-    if (!name) continue
-    const key = field === 'series' ? name : fold(name)
-    if (!groups.has(key)) groups.set(key, { name, items: [] })
-    groups.get(key).items.push(book)
-  }
-  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name))
-}
-
-function Shelves({ actions }) {
-  const { books, shelfMode, t, fold } = actions
-  const series = shelfMode === 'series'
-  const genres = shelfMode === 'genre'
-  const groups = groupBooks(books, shelfMode, fold)
-  if (genres) {
-    const items = books.filter(book => !book.genre?.trim())
-    if (items.length) groups.push({ name: 'No genre assigned', items, uncategorized: true })
-  }
-  const empty = series ? 'Set the series and reading order when editing a book.' :
-    genres ? 'Add a genre from a book’s details.' : 'Your custom shelves will appear here.'
-  return <>
-    <Tabs options={shelfViews} label="Browse books by" active={shelfMode} select={actions.selectShelf} t={t} />
-    <div id="shelfView">
-      {shelfMode === 'shelf' && groups.length > 0 && <MenuRow icon={10} label="Create or update a shelf" onClick={actions.editShelf} actions={actions} />}
-      {groups.map(({name, items, uncategorized}) => {
-        const read = series ? items.filter(book => book.status === 'Read').length : 0
-        const ordered = series ? [...items].sort((a, b) => (+a.number || Infinity) - (+b.number || Infinity)) : items
-        return <section className="dashboardPanel" aria-label={uncategorized ? t(name) : name} key={uncategorized ? 'uncategorized' : 'named-' + name}>
-          <div className="line"><h2>{uncategorized ? t(name) : name}</h2>
-            {!uncategorized && <span className="fine">{t(series ? `${read} of ${items.length} read` :
-              `${items.length} ${items.length === 1 ? 'book' : 'books'}`)}</span>}
-          </div>
-          {series ? <>
-            <div className="meter" role="progressbar" aria-label={`${name} · ${t('Series progress')}`}
-              aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={read}>
-              <b style={{ width: 100 * read / items.length + '%' }} />
-            </div>
-            {ordered.map(book => <div className="line" key={book.id}>
-              <small style={{ marginRight: 16 }}>{book.number || '—'}</small><ShelfBook book={book} actions={actions} list />
-            </div>)}
-          </> : <div className="grid">{items.map(book => <ShelfBook book={book} key={book.id} actions={actions} />)}</div>}
-        </section>
-      })}
-      {!groups.length && <section className="dashboardPanel shelvesEmpty"><p>{t(empty)}</p>
-        <button type="button" className="link" onClick={shelfMode === 'shelf' ? actions.editShelf : actions.library}>
-          {t(shelfMode === 'shelf' ? 'Create a shelf' : 'Browse library')}
-        </button>
-      </section>}
-    </div>
-  </>
-}
-
-function Quotes({ actions, readerPassages, matches, starred, query, clearQuery }) {
-  const { books, favorites, t } = actions
-  const quotes = books.flatMap(book => (book.quotes || '').split('\n').flatMap((body, index) => {
-    const marked = favorites.includes(book.id + ':' + index)
-    return body.trim() && (!starred || marked) && matches([body, book.title, book.author])
-      ? [{ book, body, index, marked }] : []
-  }))
-  const passages = starred ? [] : readerPassages.filter(item => matches([item.label, item.title, item.author]))
-  return <>
-    {passages.length > 0 && <section className="linkedReader">
-      {passages.map(item => <article className="quote" key={item.key}>
-        <small>{t('From the reader')}</small><blockquote>{item.label}</blockquote>
-        <button type="button" className="link" onClick={() => actions.openPassage(item)}>{item.title}</button>
-      </article>)}
-    </section>}
-    <div>{quotes.map(({ book, body, index, marked }) => <article className="quote" key={book.id + ':' + index}>
-      <blockquote>{body}</blockquote>
-      <div className="line">
-        <button type="button" className="link" onClick={() => actions.details(book.id)}>{book.title}</button>
-        <button type="button" className="icon active" aria-label={t('Star passage')} aria-pressed={marked}
-          onClick={() => actions.star(book.id, index)}>{marked ? '★' : <Icon path={actions.symbols[16]} />}</button>
-      </div>
-    </article>)}</div>
-    {!quotes.length && !passages.length && <div className="journalEmpty">
-      <p role="status">{t(query ? 'No matching journal entries. Try another search.' : starred ? 'No starred passages yet.' : 'No passages to show.')}</p>
-      {query && <button type="button" className="link" onClick={clearQuery}>{t('Clear search')}</button>}
-    </div>}
-  </>
-}
-
-function JournalEntries({ actions, mode, matches, query, clearQuery }) {
-  const { books, items, t } = actions
-  const reviews = mode === 'reviews'
+// Everything the reader wrote or did, newest first. Quotes and reviews carry no date.
+function journalEntries({ books, items, favorites }, passages, sessions) {
   const byId = new Map(books.map(book => [book.id, book]))
-  const entries = reviews ? books.filter(book => book.review?.trim()).map(book => ({ book: book.id, body: book.review })) :
-    items.filter(item => item.mode === mode)
-  const visible = entries.filter(item => {
-    const book = byId.get(item.book)
-    return book && matches([book.title, book.author, item.body])
-  })
-  const empty = reviews ? 'Your book reviews will appear here.' :
-    mode === 'notes' ? 'Write a note about a book.' : 'Future progress updates will appear here.'
-  return visible.length ? visible.map(item => {
-    const book = byId.get(item.book)
-    const date = item.date ? new Date(item.date).toLocaleString(actions.locale, {
-      dateStyle: 'medium', timeStyle: 'short',
-    }) : ''
-    return <article className="journalEntry" key={item.id || book.id}>
-      <small>{date}</small>
-      <button type="button" className="display" onClick={() => actions.details(book.id)}>{book.title}</button>
-      {item.body ? <p>{item.body}</p> : <p>{t(item.status)}{item.progress ? ' · ' + t('Page ' + Number(item.progress)) : ''}</p>}
-      {reviews && <button type="button" className="link" onClick={() => actions.edit(book.id)}>{t('Edit book')}</button>}
-      {mode === 'notes' && /^[a-f0-9-]+$/.test(item.id) && <>
-        <button type="button" className="link" onClick={() => actions.note(item.id)}>{t('Edit note')}</button>{' '}
-        <button type="button" className="link danger" onClick={() => actions.removeNote(item.id)}>{t('Delete note')}</button>
-      </>}
-    </article>
-  }) : <div className="journalEmpty"><p role="status">{t(query ? 'No matching journal entries. Try another search.' : empty)}</p>
-    {query ? <button type="button" className="link" onClick={clearQuery}>{t('Clear search')}</button> :
-      (mode === 'reviews' || mode === 'history') && <button type="button" className="link" onClick={actions.library}>{t('Browse library')}</button>}
-  </div>
+  const dated = [
+    ...items.map(item => ({ ...item, kind: item.mode, time: Number(new Date(item.date)) || 0 })),
+    ...sessions.map(row => ({ ...row, kind: 'session', book: row.book_id, time: Number(new Date(row.logged_at)) || 0 })),
+  ].map(item => ({ ...item, key: item.kind + ':' + item.id, book: byId.get(item.book) }))
+    .filter(item => item.book).sort((a, b) => b.time - a.time)
+  const fromReader = passages.map(item => ({
+    kind: 'passage', key: 'passage:' + item.key, body: item.label, passage: item,
+    book: books.find(book => book.files?.some(file => file.id === item.id)) || { title: item.title, author: item.author },
+  }))
+  const quotes = books.flatMap(book => (book.quotes || '').split('\n').flatMap((body, index) => body.trim() ?
+    [{ kind: 'quotes', key: `quote:${book.id}:${index}`, body, book, index, marked: favorites.includes(book.id + ':' + index) }] : []))
+  const reviews = books.filter(book => book.review?.trim())
+    .map(book => ({ kind: 'reviews', key: 'review:' + book.id, body: book.review, book }))
+  return [...dated, ...fromReader, ...quotes, ...reviews]
 }
 
-function sessionTime(seconds) {
-  const duration = Math.max(0, Math.floor(Number(seconds) || 0))
-  const minutes = Math.floor(duration / 60)
-  const hours = Math.floor(minutes / 60)
-  return hours ? `${hours}h ${String(minutes % 60).padStart(2, '0')}m` :
-    minutes ? `${minutes}m ${String(duration % 60).padStart(2, '0')}s` : `${duration}s`
+function dayName(time, locale) {
+  const start = date => new Date(date).setHours(0, 0, 0, 0)
+  const ago = Math.round((start(Date.now()) - start(time)) / 86400000)
+  const name = ago === 0 || ago === 1 ? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-ago, 'day') :
+    new Date(time).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long',
+      ...(new Date(time).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
+  return name[0].toLocaleUpperCase(locale) + name.slice(1)
 }
 
-function JournalSessions({ actions, matches, query, clearQuery }) {
-  const { books, t, locale, signedIn, loadSessions } = actions
-  const [rows, setRows] = useState([])
-  const [state, setState] = useState('loading')
-  useEffect(() => {
-    if (!signedIn) { setState('signedOut'); return }
-    let active = true
-    setState('loading')
-    loadSessions().then(items => { if (active) { setRows(items); setState('ready') } })
-      .catch(() => { if (active) setState('error') })
-    return () => { active = false }
-  }, [signedIn, actions.accountId])
-  if (state !== 'ready') return <div className="journalEmpty"><p role="status">{t({
-    loading: 'Loading…', error: 'Could not load reading sessions.', signedOut: 'Sign in to see reading sessions.',
-  }[state])}</p></div>
+function Entry({ entry, actions }) {
+  const { t, locale } = actions
+  const { kind, book, body } = entry
+  const clock = entry.time ? new Date(entry.time).toLocaleTimeString(locale, { timeStyle: 'short' }) : ''
+  const label = kind === 'session' ? t('Read for') + ' ' + duration(Number(entry.duration_seconds) || 0) :
+    t({ quotes: 'Quote', passage: 'From the reader', notes: 'Note', reviews: 'Review', history: 'Progress' }[kind])
+  const page = kind === 'session' ? +entry.end_page : kind === 'history' ? +entry.progress : 0
+  const open = book.id ? () => actions.details(book.id) : () => actions.openPassage(entry.passage)
+  return <article className="journalEntry">
+    <button type="button" className="journalCover" aria-label={book.title} onClick={open}>
+      <Cover book={book} sampleIndex={book.id ? actions.sampleIndex(book) : -1} />
+    </button>
+    <div>
+      <small>{[label, clock].filter(Boolean).join(' · ')}</small>
+      <strong translate="no">{book.title}</strong>
+      {kind === 'quotes' || kind === 'passage' ? <blockquote>{body}</blockquote> : body ? <p>{body}</p> :
+        <p>{[kind === 'history' && t(entry.status), page > 0 && t('Page ' + page)].filter(Boolean).join(' · ')}</p>}
+      {kind === 'reviews' && +book.rating > 0 && <p aria-label={`${t('Rating')}: ${book.rating} / 5`}>★ {Number(book.rating).toLocaleString(locale)}</p>}
+      {kind === 'passage' && <button type="button" className="bookLink" onClick={() => actions.openPassage(entry.passage)}>{t('Open in reader')}</button>}
+      {kind === 'reviews' && <button type="button" className="bookLink" onClick={() => actions.edit(book.id)}>{t('Edit book')}</button>}
+      {kind === 'notes' && /^[a-f0-9-]+$/.test(entry.id) && <div className="journalActions">
+        <button type="button" className="bookLink" onClick={() => actions.note(entry.id)}>{t('Edit note')}</button>
+        <button type="button" className="bookLink" onClick={() => actions.removeNote(entry.id)}>{t('Delete note')}</button>
+      </div>}
+    </div>
+    {kind === 'quotes' && <button type="button" className="journalStar" aria-label={t('Star passage')} aria-pressed={entry.marked}
+      onClick={() => actions.star(book.id, entry.index)}>{entry.marked ? '★' : <Icon path={actions.symbols[16]} />}</button>}
+  </article>
+}
+
+function SessionBooks({ rows, actions, matches }) {
+  const { books, t, locale } = actions
   const byId = new Map(books.map(book => [book.id, book]))
   const groups = new Map()
   for (const row of rows) {
@@ -188,79 +82,120 @@ function JournalSessions({ actions, matches, query, clearQuery }) {
   }
   const all = [...groups.values()]
   const visible = all.filter(group => matches([group.book.title, group.book.author]))
-  const date = value => new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
+  const count = (number, one, many) => number + ' ' + t(number === 1 ? one : many)
   const source = value => t(value === 'auto' ? 'Automatic session' : value === 'manual' ? 'Manual session' : 'Timed session')
+  if (!visible.length) return null
   return <>
-    <div className="sessionTotals" aria-label={t('Reading session totals')}>
-      <span><strong>{sessionTime(all.reduce((sum, group) => sum + group.seconds, 0))}</strong><small>{t('Total time')}</small></span>
-      <span><strong>{all.reduce((sum, group) => sum + group.rows.length, 0)}</strong><small>{t('Sessions')}</small></span>
-      <span><strong>{all.length}</strong><small>{t('Books')}</small></span>
-    </div>
-    {visible.length ? <div className="sessionBooks">{visible.map(group => <details key={group.book.id} className="sessionBook">
-      <summary><span className="sessionBookTitle">{group.book.title}<small>{group.book.author}</small></span>
-        <span className="sessionBookMeta">{group.rows.length} {t(group.rows.length === 1 ? 'session' : 'sessions')} · {sessionTime(group.seconds)}</span></summary>
-      <div className="sessionBookHistory">
-        <button type="button" className="link" onClick={() => actions.details(group.book.id)}>{t('Book details')}</button>
-        <ul>{group.rows.map(row => <li key={row.id}><span>{date(row.logged_at)}</span><span>{source(row.source)} · {sessionTime(row.duration_seconds)} · {t('Page')} {row.end_page}</span></li>)}</ul>
-      </div>
-    </details>)}</div> : <div className="journalEmpty"><p role="status">{t(query ? 'No matching books with reading sessions.' : 'No reading sessions yet.')}</p>
-      {query && <button type="button" className="link" onClick={clearQuery}>{t('Clear search')}</button>}</div>}
+    <p className="sessionTotals">{[duration(all.reduce((sum, group) => sum + group.seconds, 0)),
+      count(all.reduce((sum, group) => sum + group.rows.length, 0), 'session', 'sessions'), count(all.length, 'book', 'books')].join(' · ')}</p>
+    {visible.map(group => <details key={group.book.id} className="sessionBook">
+      <summary><Cover book={group.book} sampleIndex={actions.sampleIndex(group.book)} />
+        <span><strong translate="no">{group.book.title}</strong>
+          <small>{duration(group.seconds)} · {count(group.rows.length, 'session', 'sessions')}</small></span>
+        <Icon path={actions.symbols[13]} /></summary>
+      <ul>{group.rows.map(row => <li key={row.id}>
+        <span>{new Date(row.logged_at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+        <span>{source(row.source)} · {duration(Number(row.duration_seconds) || 0)}{+row.end_page > 0 && ' · ' + t('Page ' + Number(row.end_page))}</span>
+      </li>)}</ul>
+      <button type="button" className="bookLink" onClick={() => actions.details(group.book.id)}>{t('Book details')}</button>
+    </details>)}
   </>
+}
+
+const emptyText = {
+  all: 'Your quotes, notes, reviews and reading sessions will appear here.', quotes: 'No passages to show.',
+  notes: 'Write a note about a book.', reviews: 'Your book reviews will appear here.', sessions: 'No reading sessions yet.',
 }
 
 function Journal({ actions }) {
-  const searchField = useRef(null)
-  const [mode, setMode] = useState('quotes')
-  const [query, setQuery] = useState('')
+  const { t, locale, books, items, favorites, symbols, signedIn, loadPassages, loadSessions } = actions
+  const [mode, setMode] = useState('all')
+  const [query, setQuery] = useState(null)
   const [starred, setStarred] = useState(false)
-  const [readerPassages, setReaderPassages] = useState([])
-  const { t, signedIn, loadPassages } = actions
+  const [limit, setLimit] = useState(pageSize)
+  const [passages, setPassages] = useState([])
+  const [sessions, setSessions] = useState([])
+  const [loading, setLoading] = useState(signedIn ? 'loading' : 'signedOut')
   useEffect(() => {
-    if (mode !== 'quotes') return
     let active = true
-    loadPassages().then(items => { if (active) setReaderPassages(items) }).catch(() => {
-      if (active) setReaderPassages([])
-    })
+    loadPassages().then(found => { if (active) setPassages(found) }).catch(() => {})
     return () => { active = false }
-  }, [loadPassages, mode])
-  function select(view) {
-    setMode(view)
-    setQuery('')
-    setStarred(false)
+  }, [])
+  useEffect(() => {
+    setSessions([])
+    if (!signedIn) { setLoading('signedOut'); return }
+    let active = true
+    setLoading('loading')
+    loadSessions().then(rows => { if (active) { setSessions(rows); setLoading('ready') } })
+      .catch(() => { if (active) setLoading('error') })
+    return () => { active = false }
+  }, [signedIn, actions.accountId, actions.activeBookId])
+  const entries = journalEntries({ books, items, favorites }, passages, sessions)
+  const days = useMemo(() => lastSevenDays(sessions), [sessions])
+  const week = days.reduce((sum, day) => sum + day.seconds, 0)
+  const wanted = actions.fold(query || '').trim()
+  const matches = values => !wanted || actions.fold(values.filter(Boolean).join(' ')).includes(wanted)
+  const visible = entries.filter(entry => (mode === 'all' || entry.kind === mode || mode === 'quotes' && entry.kind === 'passage' ||
+    mode === 'sessions' && entry.kind === 'history') &&
+    (!starred || entry.marked) && matches([entry.book.title, entry.book.author, entry.body]))
+  const shown = visible.slice(0, limit)
+  const groups = []
+  for (const entry of shown) {
+    const title = mode === 'reviews' ? '' : entry.time ? dayName(entry.time, locale) : mode === 'all' ? t('Quotes and reviews') : ''
+    if (groups.at(-1)?.title !== title) groups.push({ title, entries: [] })
+    groups.at(-1).entries.push(entry)
   }
-  function clearSearch() { searchField.current?.focus(); setQuery('') }
-  const matches = values => actions.fold(values.join(' ')).includes(actions.fold(query))
-  const privacy = mode === 'quotes' ? (signedIn ? 'Private' : 'Private · On this device') :
-    mode === 'reviews' ? (signedIn ? 'Public reviews' : 'On this device') :
-      mode === 'sessions' ? 'Private · Synced' : 'Only on this device'
-  return <>
-    <Tabs options={journalViews} label="Journal" active={mode} select={select} t={t} />
-    <section className="dashboardPanel journalContents">
-      <div className="row"><input ref={searchField} type="search" aria-label={t('Search journal')} placeholder={t('Search journal')}
-        value={query} onChange={event => setQuery(event.target.value)} /></div>
-      <div className="line journalTools">
-        {mode === 'quotes' && <>
-          <button type="button" className="link" onClick={actions.addQuote}>{t('Add quote')}</button>
-          <button type="button" className="link" aria-pressed={starred} onClick={() => setStarred(!starred)}>
-            {t(starred ? 'Show all' : 'Starred only')}</button>
-        </>}
-        {mode === 'notes' && <button type="button" className="link" onClick={() => actions.note()}>{t('New note')}</button>}
+  const sessionsShown = mode === 'sessions' && loading === 'ready' &&
+    sessions.some(row => { const book = books.find(item => item.id === row.book_id); return book && matches([book.title, book.author]) })
+  const problem = { loading: 'Loading…', error: 'Could not load reading sessions.', signedOut: 'Sign in to see reading sessions.' }[loading]
+  const privacy = { quotes: signedIn ? 'Private' : 'Private · On this device', notes: 'Only on this device',
+    reviews: signedIn ? 'Public reviews' : 'On this device', sessions: signedIn && 'Private · Synced' }[mode]
+  function select(next) { setMode(next); setStarred(false); setLimit(pageSize) }
+  return <div className="journal">
+    <div className="mast"><h1>{t('Journal')}</h1>
+      <button type="button" className="mastButton" aria-expanded={query !== null} aria-label={t(query === null ? 'Search journal' : 'Close search')}
+        onClick={() => { setQuery(query === null ? '' : null); setLimit(pageSize) }}>
+        <Icon path={query === null ? 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5L21 21' : 'M6 6L18 18M18 6L6 18'} /></button></div>
+    {query !== null && <input type="search" className="mastSearch" autoFocus aria-label={t('Search journal')} placeholder={t('Search journal')}
+      value={query} onChange={event => { setQuery(event.target.value); setLimit(pageSize) }} />}
+    <div className="journalWeek">
+      <div>
+        {signedIn && <><strong>{loading === 'loading' ? '…' : duration(week)}</strong><span>{t('in the last seven days')}</span></>}
+        <button type="button" onClick={actions.statistics}>{t('All statistics')}</button>
       </div>
-      <small>{t(privacy)}</small>
-      <div id="quotes">
-        {mode === 'quotes' ? <Quotes {...{ actions, readerPassages, matches, starred, query }} clearQuery={clearSearch} /> :
-          mode === 'sessions' ? <JournalSessions {...{ actions, matches, query }} clearQuery={clearSearch} /> :
-            <JournalEntries {...{ actions, mode, matches, query }} clearQuery={clearSearch} />}
-      </div>
-    </section>
-    <div className="journalStatistics">
-      <MenuRow icon={7} label="Reading statistics" onClick={actions.statistics} actions={actions} />
+      {week > 0 && <WeekBars days={days} actions={actions} />}
     </div>
-  </>
+    <div className="journalBook">
+      <div className="journalTabs" role="group" aria-label={t('Journal')}>
+        {journalViews.map(([value, name]) => <button key={value} type="button" aria-pressed={value === mode} onClick={() => select(value)}>{t(name)}</button>)}
+      </div>
+      <section className="journalPage">
+        {mode !== 'reviews' && mode !== 'sessions' && <div className="journalActions">
+          {mode !== 'notes' && <button type="button" className="bookLink" onClick={actions.addQuote}>{t('Add quote')}</button>}
+          {mode !== 'quotes' && <button type="button" className="bookLink" onClick={() => actions.note()}>{t('New note')}</button>}
+          {mode === 'quotes' && <button type="button" className="bookLink" aria-pressed={starred} onClick={() => setStarred(!starred)}>{t(starred ? 'Show all' : 'Starred only')}</button>}
+        </div>}
+        {privacy && <small className="journalPrivacy">{t(privacy)}</small>}
+        {(mode === 'sessions' && loading !== 'ready' || mode === 'all' && loading === 'error') && <p role="status">{t(problem)}</p>}
+        {mode === 'sessions' && loading === 'ready' && <SessionBooks rows={sessions} actions={actions} matches={matches} />}
+        {mode === 'sessions' && groups.length > 0 && <><h2>{t('Progress history')}</h2><small>{t('Only on this device')}</small></>}
+        {groups.map((group, index) => <React.Fragment key={index}>
+          {group.title && (mode === 'sessions' ? <h3>{group.title}</h3> : <h2>{group.title}</h2>)}
+          {group.entries.map(entry => <Entry key={entry.key} entry={entry} actions={actions} />)}
+        </React.Fragment>)}
+        {visible.length > limit && <button type="button" className="bookSecondary" onClick={() => setLimit(limit + pageSize)}>{t('Show more')}</button>}
+        {!visible.length && !sessionsShown && (mode !== 'sessions' || loading === 'ready') && <div className="journalEmpty">
+          <p role="status">{t(wanted ? 'No matching journal entries. Try another search.' : starred ? 'No starred passages yet.' : emptyText[mode])}</p>
+          {wanted ? <button type="button" className="bookLink" onClick={() => setQuery('')}>{t('Clear search')}</button> :
+            mode === 'reviews' && <button type="button" className="bookLink" onClick={actions.library}>{t('Browse library')}</button>}
+        </div>}
+      </section>
+    </div>
+  </div>
 }
 
 let target, root, focusedControl, activeRoute
-const views = { Bookshelves: Shelves, Journal, Home, Statistics, Profile, Friends }
+const views = { Journal, Home, Statistics, Profile, Friends }
 window.IWReactRoute = {
   detach(route) {
     if (activeRoute !== route) {

@@ -13,82 +13,9 @@ export function DeviceCover(book) {
   return <Cover book={book} sampleIndex={-1} />
 }
 
-function ReadingBook({ book, items, signedIn, t, open, request, find, download, signIn }) {
-  const [results, setResults] = useState(null)
-  const [searching, setSearching] = useState(false)
-  const [error, setError] = useState(false)
-  const [downloading, setDownloading] = useState(null)
-  const local = items.find(item => book.files?.some(file => file.id === item.id))
-  const pages = Number(book.pages)
-  const progress = Number(book.progress) || 0
-  const searchStatus = searching ? `${t('Searching catalogue for')} ${book.title}…` : error ? t('Catalogue unavailable. Try again.') :
-    results ? `${book.title}: ${results.length} ${t(results.length === 1 ? 'edition found' : 'editions found')}` : ''
-  async function findCopy() {
-    if (searching) return
-    setSearching(true)
-    setError(false)
-    setResults(null)
-    try { setResults(await find(book.title)) }
-    catch { setError(true) }
-    finally { setSearching(false) }
-  }
-  async function openEdition(item) {
-    if (downloading) return
-    setDownloading(item.id)
-    try { await download(item) }
-    finally { setDownloading(null) }
-  }
-  return <article className="readerReadingBook" aria-busy={searching}>
-    <DeviceCover {...book} />
-    <div className="readerReadingBody">
-      <h3><button type="button" className="openTitle" onClick={() => local ? open(local.id) : signedIn ? findCopy() : signIn()}>
-        {book.title}
-      </button></h3>
-      <div className="by">{book.author}</div>
-      <small className="readerCopyStatus">{t(local ? 'On this device' : 'No copy on this device')}</small>
-      {Number.isFinite(pages) && pages > 0 && <div className="readerBookProgress">
-        <span>{t('Page')} {progress} / {pages}</span>
-        <div className="meter" role="progressbar" aria-label={`${book.title} · ${t('Reading progress')}`} aria-valuemin={0}
-          aria-valuemax={pages} aria-valuenow={Math.min(pages, Math.max(0, progress))}>
-          <b style={{ width: Math.min(100, Math.max(0, progress / pages * 100)) + '%' }} />
-        </div>
-      </div>}
-      <div className="readerReadingActions">
-        {local ? <button type="button" className="action" onClick={() => open(local.id)}>{t(local.audio ? 'Listen' : 'Continue reading')}</button> : signedIn ?
-          <button type="button" className="action" disabled={searching} onClick={findCopy}>{t(searching ? 'Searching catalogue…' : 'Find a copy')}</button> :
-          <button type="button" className="action" onClick={signIn}>{t('Sign in to find or request a copy')}</button>}
-        {signedIn && <button type="button" className="link" onClick={() => request(book)}>{t('Ask an admin')}</button>}
-      </div>
-      <p className="readerSearchStatus" role="status" aria-atomic="true">{searchStatus}</p>
-      {results && <div className="readerEditionResults" aria-busy={Boolean(downloading)}>
-        <small>{t('Catalogue results')}</small>
-        {results.length ? results.map(item => <div className="readerEdition" key={item.id}>
-          <span><strong>{item.title}</strong><span className="by">{item.author} · {item.format.toUpperCase()}</span></span>
-          <button type="button" className="link" disabled={Boolean(downloading)} onClick={() => openEdition(item)}>
-            {t(downloading === item.id ? 'Opening…' : item.format === 'audiobook' ? 'Listen to this edition' : 'Read this edition')}
-          </button>
-        </div>) : <p className="fine">{t('No matching editions yet. Ask an admin for a copy.')}</p>}
-      </div>}
-    </div>
-  </article>
-}
-
-function Shelf({ items, reading, signedIn, status, busy, allowed, symbols, t, open, manage, details, importFile, request, find, download, signIn, library }) {
+function Shelf({ items, status, busy, allowed, symbols, t, open, manage, details, importFile }) {
   const picker = useRef(null)
-  const resume = items.find(item => item.percent > 0 && item.percent < 100)
   return <>
-    <section className="readerIntro">
-      <div><small>{t('Your reading space')}</small><h2>{t(resume ? 'Pick up where you left off' : 'Choose your next read')}</h2>
-        <p>{t('Your current books and downloaded copies, together in one place.')}</p></div>
-      {resume && <button type="button" className="action" onClick={() => open(resume.id)}>{t(resume.audio ? 'Continue listening' : 'Continue reading')}</button>}
-    </section>
-    <section className="dashboardPanel readerCurrent" aria-labelledby="readerCurrentTitle">
-      <div className="readerSectionHeading"><div><small>{t('In progress')}</small><h2 id="readerCurrentTitle">{t('Currently reading')}</h2></div>
-        <span aria-hidden="true">{reading.length}</span><span className="readerSrOnly">{reading.length} {t(reading.length === 1 ? 'book currently reading' : 'books currently reading')}</span></div>
-      {reading.length ? <div className="readerReadingList">{reading.map(book => <ReadingBook key={book.id} {...{ book, items, signedIn, t, open, request, find, download, signIn }} />)}</div> :
-        <div className="readerCurrentEmpty"><p>{t('Books marked Reading in your library will appear here.')}</p>
-          <button type="button" className="link" onClick={library}>{t('Browse library')}</button></div>}
-    </section>
     <section className="dashboardPanel readerImport" aria-labelledby="readerImportTitle">
       <div><small>{t('Add to this device')}</small><h2 id="readerImportTitle">{t('Import your own copy')}</h2></div>
       <button className="link import" type="button" disabled={busy} onClick={() => picker.current.click()}>
@@ -165,7 +92,7 @@ function audioClockFull(value) {
   return `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-function coverPalette(image) {
+function coverBuckets(image) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 48
   const context = canvas.getContext('2d', { willReadFrequently: true })
@@ -181,17 +108,35 @@ function coverPalette(image) {
     entry.r += r; entry.g += g; entry.b += b; entry.count++
     buckets.set(key, entry)
   }
-  const colors = [...buckets.values()].map(({ r, g, b, count }) => ({
+  return [...buckets.values()].map(({ r, g, b, count }) => ({
     rgb: [r / count, g / count, b / count], count,
     saturation: (Math.max(r, g, b) - Math.min(r, g, b)) / count,
     brightness: (r + g + b) / (3 * count),
-  })).sort((a, b) => b.count * (1 + b.saturation / 110) - a.count * (1 + a.saturation / 110))
+  }))
+}
+
+// The strongest colour that covers a real part of the jacket, or null for grey and pale covers.
+function coverAccent(image) {
+  const colors = coverBuckets(image) || []
+  const total = colors.reduce((sum, color) => sum + color.count, 0)
+  const vivid = colors.filter(color => color.count > total * .04 && color.saturation > 55 && color.brightness > 30 && color.brightness < 225)
+    .sort((a, b) => b.count * b.saturation - a.count * a.saturation)[0]
+  return vivid ? vivid.rgb.map(Math.round) : null
+}
+
+function coverColors(image) {
+  const colors = coverBuckets(image)
+    ?.sort((a, b) => b.count * (1 + b.saturation / 110) - a.count * (1 + a.saturation / 110))
+  if (!colors) return null
   const primary = colors.find(color => color.brightness > 35 && color.brightness < 230) || colors[0]
   if (!primary) return null
   const distance = (a, b) => a.rgb.reduce((sum, channel, index) => sum + Math.abs(channel - b.rgb[index]), 0)
   const secondary = colors.find(color => color !== primary && color.brightness > 55 && distance(color, primary) > 90) || primary
-  const darken = color => color.rgb.map(channel => Math.round(channel * .57))
-  return [darken(primary), darken(secondary)]
+  return [primary.rgb, secondary.rgb]
+}
+
+function coverPalette(image) {
+  return coverColors(image)?.map(rgb => rgb.map(channel => Math.round(channel * .57))) || null
 }
 
 function useAudioBackdrop(book) {
@@ -462,6 +407,7 @@ function Reader({ book, view, actions }) {
 
 let shelfRoot, shelfNode, paneRoot
 window.IWReader = {
+ coverColour: coverAccent,
  async audioArtwork(file) {
   const picture = (await parseBlob(file)).common.picture?.[0]
   if (!picture) return ''

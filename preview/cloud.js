@@ -13,18 +13,24 @@ const client=window.supabase&&cfg?.url&&cfg?.key?window.supabase.createClient(cf
 let user=null,cloudBooks=[],accountProfile=null,loadingCloud=false,cloudTimer,revision=0
 const check=result=>{if(result.error)throw result.error;return result.data}
 const localKey='iw-edition-2'
-const defaultTone='Garnet'
+const defaultTone='Forest'
+const lookVersion=2
 const storageKey=()=>user?localKey+':'+user.id:localKey
 function loadLibrary(){
  const saved=JSON.parse(localStorage.getItem(storageKey())||'null')
+ // Garnet was the automatic colour before the bookshelf design, so it moves to the new one once.
+ if(saved&&saved.look!==lookVersion){
+  if(saved.tone==='Garnet')saved.tone=defaultTone
+  saved.look=lookVersion
+ }
  if(!user)return saved
- return {tone:defaultTone,goal:12,faves:[],...saved,name:accountProfile?.username||'',bio:accountProfile?.bio||'',books:cloudBooks,separateDemoGenres:true}
+ return {tone:defaultTone,look:lookVersion,goal:12,faves:[],...saved,name:accountProfile?.username||'',bio:accountProfile?.bio||'',books:cloudBooks,separateDemoGenres:true}
 }
 function persistLibrary(state){
  if(!user){localStorage.setItem(localKey,JSON.stringify(state));return}
  const links=Object.fromEntries(state.books.filter(b=>b.files?.length).map(b=>[b.id,b.files]))
- const {goal,tone,faves}=state
- localStorage.setItem(storageKey(),JSON.stringify({links,goal,tone,faves}))
+ const {goal,tone,faves,look}=state
+ localStorage.setItem(storageKey(),JSON.stringify({links,goal,tone,faves,look}))
 }
 async function fetchLibrary(){
  const id=user.id
@@ -50,6 +56,7 @@ async function refreshCloud(){
   if(profile!==undefined)accountProfile=profile?await withAvatar(profile):null
   books=data.books=fresh
   if(!['Reader','Friends'].includes(tab)&&!document.body.classList.contains('inReader'))render()
+  else renderBookPage()
  }catch{notice(tr('Sync unavailable'))}
 }
 async function writeCloud(entries,deleted){
@@ -105,10 +112,16 @@ window.IWSessionCloud={
    if(page.length<pageSize)return rows
   }
  },
- async list(bookId){
+ async secondsSince(date){
+  if(!user)return 0
+  const rows=check(await client.from('reading_sessions').select('duration_seconds')
+   .eq('owner',user.id).gte('logged_at',date.toISOString()))
+  return rows.reduce((total,row)=>total+(Number(row.duration_seconds)||0),0)
+ },
+ async list(bookId,limit=50){
   if(!user)throw Error(tr('Sign in to sync your library'))
   return check(await client.from('reading_sessions').select('id,source,duration_seconds,end_page,logged_at')
-   .eq('owner',user.id).eq('book_id',bookId).order('logged_at',{ascending:false}).order('id',{ascending:false}).limit(50))
+   .eq('owner',user.id).eq('book_id',bookId).order('logged_at',{ascending:false}).order('id',{ascending:false}).limit(limit))
  },
  async log({id,bookId,source,durationSeconds,endPage}){
   if(!user||!accountProfile)throw Error(tr('Save your profile first'))
