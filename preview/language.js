@@ -436,6 +436,7 @@ Elapsed / total duration|Transcurrido / duración total
 Forward 30 seconds|Avanzar 30 segundos
 Play|Reproducir
 Pause|Pausar
+Speed|Velocidad
 Playback speed|Velocidad de reproducción
 Sleep timer|Temporizador de apagado
 Sleep|Dormir

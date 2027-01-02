@@ -33,3 +33,22 @@ See `docs/PROJECT_HISTORY.md` for earlier product and rollout decisions.
 1. Review the collaboration branch diff and the app at the hosted dev alias. Confirm it matches the intended player behavior.
 2. Divide new work by file or task between Codex and Claude Code, using separate worktrees and task branches. See `docs/CLAUDE_START_PROMPT.md`.
 3. Before release, test long durations and narrow mobile layouts, then get explicit approval for production deployment.
+
+## 2027-01-02 — Narrow mobile timer review (Claude Code, `claude/mobile-timers`)
+
+### Findings
+
+- Ran the built player locally with the dev config, signed out, using a synthetic 12:34:56 silent WAV. In desktop Chromium, elapsed stayed at the left edge, elapsed/total centered, and remaining at the right edge at 320 px and wider.
+- The page-wide `overflow-wrap:anywhere` allowed a side timer to wrap onto two lines when space ran out (reproduced at 320 px with Verdana as a wide-font stand-in and a 100-hour value). "Bookmarks" was also cut off at 320 px.
+
+### Change
+
+- `preview/reader.css`: timers no longer wrap and keep at least a 6 px gap. At 340 px and narrower, side padding is 16 px, timer text is 12/11 px, and the tool buttons have no side padding.
+- `preview/index.html`: stylesheet version is now `audio-total-3`.
+- `preview/language.js`: added the missing Spanish label for Speed ("Velocidad").
+
+### Checks and limits
+
+- `npm ci`, `npm run build`, and `git diff --check` passed. The generated bundle did not change.
+- Measured at 280, 320, 341, 360, and 390 px in the app font and in Verdana. Timers stayed on one line without overlap. At 280 px, "Bookmarks" is still shortened, and a 100-hour value in Verdana overflows.
+- Not tested on a physical iPhone or Android phone. Not deployed to dev or production.
